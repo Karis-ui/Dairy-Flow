@@ -19,8 +19,8 @@ import { audit } from '../services/audit.service.js';
 
 const router = Router();
 
-/* ---------------- transfers ---------------- */
 const transferPop = [{ path: 'from', select: 'name code' }, { path: 'to', select: 'name code' }, { path: 'createdBy', select: 'name' }];
+
 
 router.get('/transfers', can('transfers:read'), validate({ query: listQuery }), asyncHandler(async (req, res) => {
   const filter = { ...facilityScope(req, 'from', 'to'), ...dateRange(req.query.from, req.query.to, 'dispatchedAt') };
@@ -44,7 +44,6 @@ router.get('/transfers/:id', can('transfers:read'), validate({ params: idParam }
   ok(res, t);
 }));
 
-/* ---------------- processing ---------------- */
 router.get('/processing', can('processing:read'), validate({ query: listQuery }), asyncHandler(async (req, res) => {
   const filter = { ...facilityScope(req) };
   if (req.query.status) filter.status = String(req.query.status);
@@ -68,7 +67,8 @@ router.get('/product-lots', can('products:read'), validate({ query: listQuery })
   const { data, meta } = await paginate(ProductLot, filter, { query: req.query, sort: { producedAt: -1 }, populate: { path: 'facility', select: 'name code' } });
   ok(res, data, meta);
 }));
-/** What a retailer can order: available quantities per processor and product, no lot detail. */
+
+
 router.get('/catalog', can('products:read'), asyncHandler(async (_req, res) => {
   const rows = await ProductLot.aggregate([
     { $match: { status: 'available', remaining: { $gt: 0 }, expiryDate: { $gt: new Date() } } },
@@ -79,7 +79,7 @@ router.get('/catalog', can('products:read'), asyncHandler(async (_req, res) => {
   ok(res, rows);
 }));
 
-/* ---------------- orders ---------------- */
+
 const orderScope = (req) => (req.user.role === 'retailer' ? { retailer: req.user.facility } : req.user.role === 'processor' ? { processor: req.user.facility } : {});
 const orderPop = [{ path: 'retailer', select: 'name code' }, { path: 'processor', select: 'name code' }, { path: 'allocations.productLot', select: 'code expiryDate' }];
 
@@ -103,7 +103,7 @@ for (const [action, [to, perm]] of Object.entries(ORDER_ACTIONS)) {
   }));
 }
 
-/* ---------------- payments ---------------- */
+
 router.get('/payments/cycles', can('payments:read'), validate({ query: listQuery }), asyncHandler(async (req, res) => {
   const filter = req.query.status ? { status: String(req.query.status) } : {};
   const { data, meta } = await paginate(PayCycle, filter, { query: req.query, sort: { periodEnd: -1 }, populate: [{ path: 'createdBy', select: 'name' }, { path: 'approvedBy', select: 'name' }] });
@@ -139,7 +139,7 @@ router.get('/payments', can('payments:read'), validate({ query: listQuery }), as
   ok(res, data, meta);
 }));
 
-/* ---------------- farmer self-service ---------------- */
+
 router.use('/me', can('self:read'), (req, _res, next) => (req.user.farmer ? next() : next(ApiError.notFound('No farmer profile is linked to this account'))));
 router.get('/me/summary', asyncHandler(async (req, res) => {
   const farmer = await Farmer.findById(req.user.farmer).select('-advanceBalanceMinor').populate('collectionPoint', 'name code').lean();

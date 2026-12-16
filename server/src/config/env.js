@@ -19,12 +19,19 @@ const schema = z.object({
   AT_USERNAME: z.string().optional(),
   AT_SENDER_ID: z.string().optional(),
   PAYMENT_PROVIDER: z.enum(['mock']).default('mock'),
+  MPESA_ENVIRONMENT: z.enum(['sandbox', 'production']).default('sandbox'),
+  MPESA_CONSUMER_KEY: z.string().optional(),
+  MPESA_CONSUMER_SECRET: z.string().optional(),
+  MPESA_SHORTCODE: z.string().optional(),
+  MPESA_INITIATOR_NAME: z.string().optional(),
+  MPESA_SECURITY_CREDENTIAL: z.string().optional(), 
+  MPESA_B2C_RESULT_URL: z.string().url().optional(),
+  MPESA_B2C_TIMEOUT_URL: z.string().url().optional(),
 });
 
 const parsed = schema.safeParse(process.env);
 if (!parsed.success) {
   const lines = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n');
-  // Fail fast: a misconfigured server must never start.
   console.error(`Invalid environment configuration:\n${lines}`);
   process.exit(1);
 }

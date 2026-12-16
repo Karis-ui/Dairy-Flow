@@ -7,10 +7,10 @@
     "server"
   ],
   "scripts": {
-    "dev": "concurrently -k -n api,web -c green,blue \"npm run dev --prefix dairytrace/server\" \"npm run dev --prefix dairytrace/client\"",
-    "build": "npm run build --prefix dairytrace/client",
-    "test": "npm test --prefix dairytrace/client",
-    "start": "npm run start --prefix dairytrace/server"
+    "dev": "concurrently -k -n api,web -c green,blue \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
+    "build": "npm run build --prefix client",
+    "test": "npm test --prefix client",
+    "start": "npm run start --prefix server"
   },
   "devDependencies": {
     "concurrently": "^9.2.0"

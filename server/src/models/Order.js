@@ -11,6 +11,7 @@ const schema = new Schema(
     items: [{ _id: false, product: { type: String, enum: PRODUCT_TYPES }, quantity: Number, unit: String }],
     allocations: [{ _id: false, productLot: { type: Schema.Types.ObjectId, ref: 'ProductLot' }, product: String, quantity: Number }],
     status: { type: String, enum: ['placed', 'accepted', 'dispatched', 'delivered', 'cancelled'], default: 'placed', index: true },
+    paymentStatus: {type:String,enum:['pending', 'failed','paid'],default:'pending',index:true},
     notes: { type: String, maxlength: 500 },
     placedBy: { type: Schema.Types.ObjectId, ref: 'User' },
     acceptedAt: Date,

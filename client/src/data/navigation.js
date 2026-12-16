@@ -32,6 +32,43 @@ export const roles = {
       ] }
     ]
   },
+  finance: {
+    name: "DairyTrace",
+    category: "Finance",
+    user: "Finance user",
+    initials: "FN",
+    title: "Finance",
+    navigation: [
+      { section: "Operations", items: [
+        { label: "Dashboard", path: "overview", icon: LayoutDashboard },
+        { label: "Milk collections", path: "collections", icon: Droplets },
+        { label: "Quality tests", path: "quality", icon: ClipboardCheck }
+      ] },
+      { section: "People and money", items: [
+        { label: "Payments", path: "payments", icon: Wallet },
+        { label: "Farmers", path: "farmers", icon: Users }
+      ] },
+      { section: "Insight", items: [{ label: "Trace a lot", path: "trace", icon: ScanSearch }, { label: "Alerts", path: "alerts", icon: Bell }] }
+    ]
+  },
+  inspector: {
+    name: "DairyTrace",
+    category: "Quality inspector",
+    user: "Quality inspector",
+    initials: "QI",
+    title: "Inspector",
+    navigation: [
+      { section: "Operations", items: [
+        { label: "Dashboard", path: "overview", icon: LayoutDashboard },
+        { label: "Milk collections", path: "collections", icon: Droplets },
+        { label: "Quality tests", path: "quality", icon: ClipboardCheck },
+        { label: "Cold storage", path: "cold-chain", icon: Snowflake },
+        { label: "Transfers", path: "transfers", icon: Truck }
+      ] },
+      { section: "Network", items: [{ label: "Farmers", path: "farmers", icon: Users }, { label: "Facilities", path: "facilities", icon: Building2 }] },
+      { section: "Insight", items: [{ label: "Trace a lot", path: "trace", icon: ScanSearch }, { label: "Alerts", path: "alerts", icon: Bell }] }
+    ]
+  },
   farmer: {
     name: "Mwangi Family Farm", category: "Farmer workspace", user: "Peter Mwangi", initials: "PM", title: "Dairy farmer",
     navigation: [{ section: "MY FARM", items: [{ label: "Farm overview", path: "overview", icon: LayoutDashboard }, { label: "My deliveries", path: "deliveries", icon: Droplets }, { label: "Quality results", path: "quality", icon: ClipboardCheck }, { label: "My payments", path: "payments", icon: Wallet }, { label: "Farm profile", path: "profile", icon: Users }] }]
@@ -56,4 +93,17 @@ export const roles = {
 
 export function getRole(roleKey) {
   return roles[roleKey] || roles.admin;
+}
+
+export function workspaceRoleForUser(role) {
+  return ({
+    admin: "admin",
+    finance: "finance",
+    collection_clerk: "collection",
+    chilling_manager: "chilling",
+    inspector: "inspector",
+    processor: "processor",
+    retailer: "retailer",
+    farmer: "farmer"
+  })[role] || "admin";
 }

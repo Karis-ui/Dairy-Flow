@@ -1,15 +1,21 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { ArrowRight, Plus } from "lucide-react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import AddCollectionDialog from "../../components/AddCollectionDialog.jsx";
 import MetricCard from "../../components/MetricCard.jsx";
 import WorkspaceActionDialog from "../../components/WorkspaceActionDialog.jsx";
 import { useCollections } from "../../context/CollectionContext.jsx";
+import { useAuth } from "../../context/AuthContext.jsx";
 import { getRole } from "../../data/navigation.js";
 import { actionFields, sectionContent, sectionRows } from "../../data/workspaceContent.js";
+import useApiData from "../../api/useApiData.js";
+import { apiRequest } from "../../api/client.js";
+import { endpointForWorkspace, mapWorkspaceRows } from "../../api/workspaceData.js";
 import WorkspaceOverviewPage from "./WorkspaceOverviewPage.jsx";
 import WorkspaceTable from "./WorkspaceTable.jsx";
 import TracePage from "./TracePage.jsx";
+import QualityTestDialog from "../../components/QualityTestDialog.jsx";
+import TankReadingDialog from "../../components/TankReadingDialog.jsx";
 
 const sectionMetrics = {
   collections: [["Collected today", "12,840", "L", "8.2% vs. yesterday", "green"], ["Deliveries", "86", "", "Across 12 points", "mint"], ["Awaiting chilling", "2,420", "L", "3 loads", "amber"], ["Average quality", "96.8", "%", "Above target", "blue"]],
@@ -33,13 +39,19 @@ export default function WorkspacePage() {
   const role = getRole(roleKey);
   const config = sectionContent[roleKey]?.[section] || (section === "profile" ? sectionContent.farmer.profile : null);
   const { collections, addCollection } = useCollections();
+  const { isAuthenticated } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [actionOpen, setActionOpen] = useState(false);
+  const [qualityOpen, setQualityOpen] = useState(false);
+  const [tankReadingOpen, setTankReadingOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const navigate = useNavigate();
   const initialRows = useMemo(() => config ? (section === "collections" || section === "intake" ? collections.map((item) => ({ name: item.id, location: `${item.farmer} · ${item.point}`, category: item.time, volume: `${item.volume} L`, status: item.status })) : sectionRows[config.rows] || []) : [], [config, section, collections]);
+  const apiPath = endpointForWorkspace(roleKey, section);
+  const mapRows = useCallback((data) => mapWorkspaceRows(data, section, roleKey), [section, roleKey]);
+  const apiRows = useApiData(apiPath, initialRows, mapRows);
   const [extraRows, setExtraRows] = useState([]);
-  const rows = [...extraRows, ...initialRows];
+  const rows = [...extraRows, ...(apiRows.data || initialRows)];
 
   if (section === "trace") return <TracePage />;
   if (section === "overview") return <WorkspaceOverviewPage roleKey={roleKey} />;
@@ -49,21 +61,59 @@ export default function WorkspacePage() {
   const actionLabel = config.action;
 
   function saveAction(form) {
+    if (isAuthenticated) {
+      throw new Error("This action is not connected to a live endpoint yet. No changes were saved.");
+    }
     setExtraRows((previous) => [{ name: form.name.trim(), location: (form.location || form.detail || "Just added").trim(), category: (form.category || "Just now").trim(), volume: (form.volume || form.amount || "—").toString().trim(), status: form.status || "New" }, ...previous]);
     setNotice(`${actionLabel} saved to this preview`);
     window.setTimeout(() => setNotice(""), 3000);
   }
 
-  function saveCollection(form) {
-    addCollection(form);
-    setNotice("Milk collection recorded successfully");
+  async function saveCollection(form) {
+    if (isAuthenticated) {
+      await apiRequest("/collections", { method: "POST", body: form });
+      apiRows.reload();
+      setNotice("Milk collection recorded successfully");
+    } else {
+      addCollection(form);
+      setNotice("Milk collection recorded in this preview");
+    }
+    window.setTimeout(() => setNotice(""), 3000);
+  }
+
+  async function saveQualityTest(form) {
+    await apiRequest("/quality", { method: "POST", body: form });
+    apiRows.reload();
+    setNotice("Quality test recorded successfully");
+    window.setTimeout(() => setNotice(""), 3000);
+  }
+
+  async function saveTankReading(tankId, form) {
+    await apiRequest(`/tanks/${tankId}/readings`, { method: "POST", body: form });
+    apiRows.reload();
+    setNotice("Temperature reading recorded successfully");
+    window.setTimeout(() => setNotice(""), 3000);
+  }
+
+  async function handleRowAction(row) {
+    if (section !== "alerts" || !row.id || !isAuthenticated) return;
+    await apiRequest(`/alerts/${row.id}/ack`, { method: "POST" });
+    apiRows.reload();
+    setNotice("Alert acknowledged");
     window.setTimeout(() => setNotice(""), 3000);
   }
 
   function handleAction() {
     if (section === "collections" || section === "intake") setDialogOpen(true);
+    else if (section === "quality" && isAuthenticated && ["admin", "collection", "inspector"].includes(roleKey)) setQualityOpen(true);
+    else if (["cold-chain", "temperature"].includes(section) && isAuthenticated && ["admin", "chilling"].includes(roleKey)) setTankReadingOpen(true);
     else if (roleKey === "retailer" && ["catalog", "deliveries"].includes(section)) navigate("/shop");
     else if (section === "reports" && actionLabel === "Export report") {
+      if (isAuthenticated) {
+        setNotice("Live report export is not available from the server yet. No sample report was downloaded.");
+        window.setTimeout(() => setNotice(""), 3000);
+        return;
+      }
       const csv = ["Report,Coverage,Volume,Status", ...rows.map((row) => [row.name, row.location, row.volume, row.status].map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(","))].join("\n");
       const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
       const link = document.createElement("a");
@@ -78,12 +128,19 @@ export default function WorkspacePage() {
 
   return <>
     <div className="section-page"><PageHeading config={config} onAction={handleAction} actionLabel={actionLabel} />
-      <div className="stats-grid section-metrics">{metrics.map(([title, value, unit, delta, tone], index) => <MetricCard key={title} title={title} value={value} unit={unit} delta={delta} deltaLabel={index === 0 ? "this reporting period" : "live network data"} tone={tone} icon={config.icon} />)}</div>
-      <div className="section-context-strip"><div><strong>{role.name}</strong><span>Information shown here is sample workspace data for the UI preview.</span></div><Link to={`/workspace/${roleKey}/overview`}>Back to overview <ArrowRight size={14} /></Link></div>
-      <WorkspaceTable title={config.title} description={config.description} columns={config.columns} rows={rows} />
+      <div className="stats-grid section-metrics">{(isAuthenticated && apiPath && !apiRows.isFallback ? [
+        ["Records in view", String(apiRows.data.length), "", "From the server", "green"],
+        ["Active records", String(apiRows.data.filter((row) => /active|accepted|available|on track|delivered/i.test(row.status)).length), "", "Current results", "mint"],
+        ["Needs attention", String(apiRows.data.filter((row) => /attention|rejected|open|warning/i.test(row.status)).length), "", "Current results", "amber"],
+        ["Loaded records", String(apiRows.data.length), "", "Current results", "blue"],
+      ] : metrics).map(([title, value, unit, delta, tone], index) => <MetricCard key={title} title={title} value={value} unit={unit} delta={delta} deltaLabel={index === 0 ? "this reporting period" : "live network data"} tone={tone} icon={config.icon} />)}</div>
+      <div className="section-context-strip"><div><strong>{role.name}</strong><span>{apiRows.error || (isAuthenticated && apiPath ? apiRows.loading ? "Loading live workspace data…" : apiRows.isFallback ? "No server data returned; showing local sample data." : "Showing data from the DairyFlow server." : isAuthenticated ? "This section is not connected to a server endpoint yet; showing sample data." : "Showing local sample data for preview.")}</span></div><Link to={`/workspace/${roleKey}/overview`}>Back to overview <ArrowRight size={14} /></Link></div>
+      <WorkspaceTable title={config.title} description={config.description} columns={config.columns} rows={rows} onRowAction={section === "alerts" && isAuthenticated ? handleRowAction : undefined} />
       <footer className="page-footer"><span>© 2026 DairyFlow · Built for better dairy.</span><span><i className="connection-dot" /> All systems operational</span></footer>
     </div>
     {dialogOpen && <AddCollectionDialog onClose={() => setDialogOpen(false)} onSave={saveCollection} />}
+    {qualityOpen && <QualityTestDialog onClose={() => setQualityOpen(false)} onSave={saveQualityTest} />}
+    {tankReadingOpen && <TankReadingDialog onClose={() => setTankReadingOpen(false)} onSave={saveTankReading} />}
     {actionOpen && <WorkspaceActionDialog title={actionLabel} fields={actionFields[`${roleKey}.${section}`]} onClose={() => setActionOpen(false)} onSave={saveAction} />}
     <ActionNotice message={notice} onClose={() => setNotice("")} />
   </>;

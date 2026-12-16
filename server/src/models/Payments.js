@@ -37,7 +37,11 @@ const paymentSchema = new Schema(
     grossMinor: { type: Number, required: true },
     deductions: [{ _id: false, type: { type: String, enum: ['advance', 'levy'] }, amountMinor: Number, note: String }],
     netMinor: { type: Number, required: true },
-    status: { type: String, enum: ['pending', 'paid', 'failed'], default: 'pending', index: true },
+    status: {type:String, enum: ['pending', 'processing', 'failed','paid','pending_reconcile'], default: 'pending', index: true }, // for B2C M-Pesa callback
+    conversationId: String,
+    originatorConversationId: String,
+    callbackReceivedAt: Date,
+    reconcileReason: String,
     providerRef: String,
     paidAt: Date,
     failureReason: String,

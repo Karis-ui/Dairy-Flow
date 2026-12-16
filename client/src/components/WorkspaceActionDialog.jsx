@@ -11,7 +11,7 @@ export default function WorkspaceActionDialog({ title, fields = defaultFields, o
   const [values, setValues] = useState({ name: "", detail: "", amount: "" });
   const [error, setError] = useState("");
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     const requiredField = fields.find((field) => field.key === "name") || fields[0];
     if (!values[requiredField.key]?.trim()) {
@@ -22,8 +22,12 @@ export default function WorkspaceActionDialog({ title, fields = defaultFields, o
     fields.filter((field) => field.type === "select").forEach((field) => {
       submission[field.key] ||= field.options[0];
     });
-    onSave(submission);
-    onClose();
+    try {
+      await onSave(submission);
+      onClose();
+    } catch (saveError) {
+      setError(saveError.message || "Could not save this action.");
+    }
   }
 
   return (

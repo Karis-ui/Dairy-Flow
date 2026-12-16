@@ -5,22 +5,37 @@ import App from "../App.jsx";
 
 function renderAt(path) {
   window.history.replaceState({}, "", path);
+  if (path.startsWith("/workspace/")) {
+    window.sessionStorage.setItem("dairyflow.previewRole", path.split("/")[2]);
+  } else {
+    window.sessionStorage.removeItem("dairyflow.previewRole");
+  }
   return render(<App />);
 }
 
 describe("DairyFlow public and workspace journeys", () => {
   beforeEach(() => {
     window.history.replaceState({}, "", "/");
+    window.sessionStorage.removeItem("dairyflow.previewRole");
   });
 
-  it("introduces the dairy chain and links visitors to the shopper catalog", async () => {
+  it("introduces the dairy chain and routes workspace visitors through sign-in", async () => {
     const user = userEvent.setup();
     renderAt("/");
 
     expect(screen.getByRole("heading", { name: /good dairy has a whole story/i })).toBeInTheDocument();
     expect(within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("link", { name: "Shop dairy" })).toHaveAttribute("href", "/shop");
     await user.click(screen.getByRole("link", { name: /i’m a farmer/i }));
-    expect(await screen.findByRole("heading", { name: /good morning, peter/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Your work starts here." })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Open sample preview" }));
+    expect(await screen.findByRole("heading", { name: "Trace a lot" })).toBeInTheDocument();
+  });
+
+  it("redirects direct workspace access to sign-in unless a preview is chosen", async () => {
+    window.sessionStorage.removeItem("dairyflow.previewRole");
+    window.history.replaceState({}, "", "/workspace/admin/trace");
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Your work starts here." })).toBeInTheDocument();
   });
 
   it("records a preview collection from the operations overview", async () => {
@@ -46,8 +61,8 @@ describe("DairyFlow public and workspace journeys", () => {
     await user.type(screen.getByRole("textbox", { name: "Lot or product code" }), "LOT-0001");
     await user.click(screen.getByRole("button", { name: "Search" }));
 
-    expect(screen.getByRole("heading", { name: "No trace record found" })).toBeInTheDocument();
-    expect(screen.getByText(/LOT-0001/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sign in to trace lots" })).toBeInTheDocument();
+    expect(screen.getByText(/available after signing in/i)).toBeInTheDocument();
   });
 
   it("filters products and completes a shopper preview order", async () => {

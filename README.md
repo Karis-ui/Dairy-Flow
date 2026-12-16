@@ -1,37 +1,35 @@
 # DairyFlow
 
-DairyFlow keeps its existing public landing page and shopper catalog, with DairyTrace providing the authenticated operations dashboard and API.
+DairyFlow connects public dairy information with authenticated operations for collections, quality, cold storage, transfers, processing, orders, farmers, facilities, alerts, and traceability.
 
 ## Get started
 
 Requirements: Node.js 20.19+ and MongoDB.
 
-1. Install root tools with `npm install`.
-2. Install the DairyTrace apps with `npm ci --prefix dairytrace/client` and `npm ci --prefix dairytrace/server`.
-3. Configure `dairytrace/server/.env` from `.env.example`.
-4. Run `npm run dev` from the project root.
-5. Open `http://localhost:5173`.
+1. Install dependencies from the repository root with `npm install`.
+2. Copy `server/.env.example` to `server/.env`, set a private MongoDB URI, and replace `JWT_ACCESS_SECRET` with a random value of at least 32 characters.
+3. Start the API and frontend with `npm run dev`.
+4. Open `http://localhost:5173`. The frontend proxies `/api` requests to the API on port 5000.
 
-## UI routes
+The frontend is in `client/`; the API is in `server/`. Root scripts operate on these folders only. Local sample preview is available from the sign-in page; authenticated workspaces require an API account.
 
-- `/` — public landing page when signed out; DairyTrace dashboard when signed in
-- `/login` — DairyTrace sign-in
-- `/shop` — public shopper catalog, basket, and local checkout preview
-- Authenticated operations routes — collections, quality, cold storage, transfers, processing, orders, payments, farmers, facilities, traceability, and alerts
+To populate a development database, run `npm run seed --prefix server`. **Seeding drops the configured database first.** Set `SEED_PASSWORD` before seeding if you need a non-default development password. Demo sign-in accounts are printed after seeding.
 
-The former public landing page and shop remain available to visitors. Role cards route to sign-in; successful sign-in opens the user's authorized DairyTrace workspace.
+## Routes
 
-## Frontend structure
+- `/` — public landing page
+- `/login` — API sign-in or an explicitly local sample preview
+- `/shop` — public shopper catalog and checkout preview
+- `/workspace/:role/*` — authenticated operations workspace
 
-- `client/src/pages/` retains the public landing and shop pages.
-- `client/src/public.css` styles the public pages with a blue accent palette consistent with DairyTrace.
-- `dairytrace/client/src/` contains authenticated dashboard routes and public-page adapters.
-- `dairytrace/server/` contains the API used by authenticated workspaces.
+## Validation
 
-Run `npm test` for DairyTrace client tests and `npm run build` for a production client build.
+- `npm test` — frontend tests
+- `npm run build` — frontend production build
+- `npm test --prefix server` — API tests (MongoDB required by the test setup)
+- `npm run lint --prefix server` — API lint
 
 ## Stack
 
-- Frontend: React 18, Vite, React Router, Tailwind, Lucide icons
-- Backend: Node.js, Express, Mongoose
-- Database: MongoDB
+- Frontend: React 18, Vite, React Router, Lucide icons
+- Backend: Node.js, Express, Mongoose, MongoDB

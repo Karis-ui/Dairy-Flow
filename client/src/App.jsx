@@ -1,29 +1,47 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { CollectionProvider } from "./context/CollectionContext.jsx";
+import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import ShopPage from "./pages/ShopPage.jsx";
 import OperationsLayout from "./layouts/OperationsLayout.jsx";
 import WorkspacePage from "./pages/workspace/WorkspacePage.jsx";
+import { workspaceRoleForUser } from "./data/navigation.js";
 import "./styles.css";
 import "./public.css";
 import "./workspace.css";
 
+function WorkspaceGate({ children }) {
+  const auth = useAuth();
+  const location = useLocation();
+  const { role } = useParams();
+
+  if (auth.status === "loading") return <div className="auth-loading" role="status">Restoring your session…</div>;
+  if (auth.status === "guest") return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (auth.isAuthenticated) {
+    const userRole = workspaceRoleForUser(auth.user.role);
+    if (role !== userRole) return <Navigate to={`/workspace/${userRole}/trace`} replace />;
+  }
+  return children;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
-      <CollectionProvider>
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/shop" element={<ShopPage />} />
-          <Route path="/workspace/:role" element={<OperationsLayout />}>
-            <Route index element={<Navigate to="trace" replace />} />
-            <Route path=":section" element={<WorkspacePage />} />
-          </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </CollectionProvider>
+      <AuthProvider>
+        <CollectionProvider>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/shop" element={<ShopPage />} />
+            <Route path="/workspace/:role" element={<WorkspaceGate><OperationsLayout /></WorkspaceGate>}>
+              <Route index element={<Navigate to="trace" replace />} />
+              <Route path=":section" element={<WorkspacePage />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </CollectionProvider>
+      </AuthProvider>
     </BrowserRouter>
   );
 }

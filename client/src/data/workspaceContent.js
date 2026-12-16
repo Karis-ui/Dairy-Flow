@@ -41,8 +41,8 @@ export const sectionContent = {
     orders: { title: "Retailer orders", eyebrow: "CUSTOMER FULFILLMENT", description: "Prepare and dispatch product orders for connected retail partners.", icon: PackageCheck, action: "Create order", columns: ["ORDER", "RETAILER", "PLACED", "ITEMS", "STATUS"], rows: "orders" }
   },
   retailer: {
-    catalog: { title: "Product catalog", eyebrow: "STORE ASSORTMENT", description: "Browse available dairy products from your connected processors.", icon: Store, action: "Browse products", columns: ["PRODUCT", "PROCESSOR", "PACK SIZE", "PRICE", "AVAILABILITY"], rows: "catalog" },
-    orders: { title: "My orders", eyebrow: "PURCHASE ORDERS", description: "Track dairy orders from confirmation through delivery to your store.", icon: PackageCheck, action: "New order", columns: ["ORDER", "PROCESSOR", "PLACED", "TOTAL", "STATUS"], rows: "orders" },
+    catalog: { title: "Product catalog", eyebrow: "STORE ASSORTMENT", description: "Browse available dairy products from your connected processors.", icon: Store, action: "Browse products", columns: ["PRODUCT", "PROCESSOR", "UNIT", "AVAILABLE", "STATUS"], rows: "catalog" },
+    orders: { title: "My orders", eyebrow: "PURCHASE ORDERS", description: "Track dairy orders from confirmation through delivery to your store.", icon: PackageCheck, action: "New order", columns: ["ORDER", "PROCESSOR", "PLACED", "ITEMS", "STATUS"], rows: "orders" },
     stock: { title: "Stock levels", eyebrow: "STORE INVENTORY", description: "Keep an eye on available, low, and soon-to-expire dairy products.", icon: Boxes, action: "Update stock", columns: ["PRODUCT", "SKU", "ON HAND", "REORDER AT", "STATUS"], rows: "inventory" },
     deliveries: { title: "Deliveries", eyebrow: "INBOUND SCHEDULE", description: "See what's on the way and prepare your store to receive chilled deliveries.", icon: Truck, action: "View order catalog", columns: ["DELIVERY", "PROCESSOR", "ETA", "ITEMS", "STATUS"], rows: "dispatches" }
   }
@@ -157,6 +157,17 @@ sectionContent.collection.profile.rows = "collectionProfile";
 sectionContent.chilling.profile.rows = "chillingProfile";
 sectionContent.processor.profile.rows = "processorProfile";
 sectionContent.retailer.profile.rows = "retailerProfile";
+sectionContent.finance = sectionContent.admin;
+sectionContent.inspector = {
+  collections: sectionContent.admin.collections,
+  quality: sectionContent.admin.quality,
+  "cold-chain": sectionContent.admin["cold-chain"],
+  transfers: sectionContent.admin.transfers,
+  farmers: sectionContent.admin.farmers,
+  facilities: sectionContent.admin.facilities,
+  alerts: sectionContent.admin.alerts,
+  profile: sectionContent.admin.profile
+};
 
 const field = (key, label, placeholder = "", type = "text") => ({ key, label, placeholder, type });
 const statusField = (options = ["Received", "In transit", "Complete"]) => ({ key: "status", label: "Status", type: "select", options });
@@ -204,5 +215,20 @@ export const roleOverviewContent = {
     metrics: [["Products in stock", "18", "SKUs", "2 low stock", "green", Boxes], ["Orders on the way", "3", "deliveries", "Next 10:30 AM", "mint", Truck], ["Today's sales", "24,680", "KSh", "16% vs. yesterday", "amber", Wallet], ["Freshness score", "98", "%", "All batches safe", "blue", ClipboardCheck]],
     rows: "orders", tableTitle: "Recent supplier orders"
   }
+};
+
+roleOverviewContent.finance = {
+  ...roleOverviewContent.admin,
+  greeting: "Finance overview",
+  summary: "Review collection activity and the cooperative’s financial operations.",
+  rows: "collections",
+  tableTitle: "Recent collections",
+};
+roleOverviewContent.inspector = {
+  ...roleOverviewContent.admin,
+  greeting: "Quality overview",
+  summary: "Review quality, cold-chain, and traceability activity across the network.",
+  rows: "quality",
+  tableTitle: "Recent quality tests",
 };
 

@@ -15,8 +15,10 @@ router.get('/ready', (_req, res) => {
 });
 
 router.use('/auth', auth);
-router.use(authenticate); // everything below requires a valid access token
+router.use(authenticate);
 router.use('/users', users);
+router.use('/mpesa', mpesa);
+router.use('/admin', admin);
 router.use(data);
 router.use(flow);
 

@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Bell, ChevronDown, ChevronRight, CircleHelp, Menu, Moon,
+  Bell, ChevronDown, ChevronRight, CircleHelp, LogOut, Menu, Moon,
   Plus, Search, Settings2, Sun, X
 } from "lucide-react";
 import { Link, NavLink, Outlet, useNavigate, useParams } from "react-router-dom";
 import Brand from "../components/Brand.jsx";
 import { getRole, roles } from "../data/navigation.js";
+import { useAuth } from "../context/AuthContext.jsx";
 
-function Sidebar({ roleKey, role, open, onClose }) {
+function Sidebar({ roleKey, role, user, isPreview, open, onClose }) {
   const navigate = useNavigate();
+  const displayName = user?.name || role.user;
+  const initials = displayName.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   return (
     <>
       {open && <button className="mobile-scrim" onClick={onClose} aria-label="Close navigation" />}
@@ -34,12 +37,14 @@ function Sidebar({ roleKey, role, open, onClose }) {
           <Link className="support-card" to="/"><span className="support-icon"><CircleHelp size={17} /></span><span><strong>Need a hand?</strong><small>Our team is here for you.</small></span><ChevronRight size={15} /></Link>
           <NavLink className="nav-item settings-link" to={`/workspace/${roleKey}/profile`}><Settings2 size={18} /><span>Settings & profile</span></NavLink>
           <div className="profile-row">
-            <div className="profile-avatar">{role.initials}</div>
-            <div className="profile-copy"><strong>{role.user}</strong><span>{role.title}</span></div>
-            <ChevronDown size={16} className="muted-icon" />
-            <select className="profile-switch-select" aria-label="Switch workspace" value={roleKey} onChange={(event) => navigate(`/workspace/${event.target.value}/trace`)}>
-              {Object.entries(roles).map(([key, item]) => <option value={key} key={key}>{item.name}</option>)}
-            </select>
+            <div className="profile-avatar">{initials}</div>
+            <div className="profile-copy"><strong>{displayName}</strong><span>{role.title}</span></div>
+            {isPreview ? <>
+              <ChevronDown size={16} className="muted-icon" />
+              <select className="profile-switch-select" aria-label="Switch workspace" value={roleKey} onChange={(event) => navigate(`/workspace/${event.target.value}/trace`)}>
+                {Object.entries(roles).filter(([key]) => !["finance", "inspector"].includes(key)).map(([key, item]) => <option value={key} key={key}>{item.name}</option>)}
+              </select>
+            </> : null}
           </div>
         </div>
       </aside>
@@ -50,6 +55,7 @@ function Sidebar({ roleKey, role, open, onClose }) {
 export default function OperationsLayout() {
   const { role: roleKey = "admin" } = useParams();
   const role = getRole(roleKey);
+  const auth = useAuth();
   const [mobileNav, setMobileNav] = useState(false);
   const [lightTheme, setLightTheme] = useState(false);
   const [search, setSearch] = useState("");
@@ -91,7 +97,7 @@ export default function OperationsLayout() {
 
   return (
     <div className={`app-shell ${lightTheme ? "theme-light" : "theme-dark"}`}>
-      <Sidebar roleKey={roleKey} role={role} open={mobileNav} onClose={() => setMobileNav(false)} />
+      <Sidebar roleKey={roleKey} role={role} user={auth.user} isPreview={auth.isPreview} open={mobileNav} onClose={() => setMobileNav(false)} />
       <main className="main-area">
         <header className="topbar">
           <div className="topbar-left">
@@ -112,9 +118,10 @@ export default function OperationsLayout() {
           </div>
           <div className="topbar-right">
             <span className="today-date">{date}</span>
-            <button className="primary-button record-milk-button" onClick={() => navigate(`/workspace/${roleKey}/${collectionPath}`)}><Plus size={16} />Record milk</button>
+            {["admin", "collection"].includes(roleKey) && <button className="primary-button record-milk-button" onClick={() => navigate(`/workspace/${roleKey}/${collectionPath}`)}><Plus size={16} />Record milk</button>}
             <button className="topbar-icon notification-button" aria-label="Notifications"><Bell size={18} /><span className="notification-count">9+</span></button>
-            <Link to={`/workspace/${roleKey}/profile`} className="topbar-user" aria-label={`${role.user} profile`}><span>{role.initials}</span></Link>
+            <Link to={`/workspace/${roleKey}/profile`} className="topbar-user" aria-label={`${auth.user?.name || role.user} profile`}><span>{(auth.user?.name || role.user).split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</span></Link>
+            {!auth.isPreview && <button className="topbar-icon signout-button" onClick={() => auth.signOut().then(() => navigate("/login", { replace: true })).catch(() => navigate("/login", { replace: true }))} aria-label="Sign out"><LogOut size={17} /></button>}
             <button className="topbar-icon theme-toggle" onClick={() => setLightTheme((value) => !value)} aria-label={lightTheme ? "Switch to dark theme" : "Switch to light theme"}>{lightTheme ? <Sun size={18} /> : <Moon size={18} />}</button>
           </div>
         </header>
