@@ -1,0 +1,25 @@
+import mongoose from 'mongoose';
+import { PRODUCT_TYPES } from '../config/constants.js';
+
+const { Schema } = mongoose;
+
+const schema = new Schema(
+  {
+    code: { type: String, required: true, unique: true },
+    retailer: { type: Schema.Types.ObjectId, ref: 'Facility', required: true },
+    processor: { type: Schema.Types.ObjectId, ref: 'Facility', required: true },
+    items: [{ _id: false, product: { type: String, enum: PRODUCT_TYPES }, quantity: Number, unit: String }],
+    allocations: [{ _id: false, productLot: { type: Schema.Types.ObjectId, ref: 'ProductLot' }, product: String, quantity: Number }],
+    status: { type: String, enum: ['placed', 'accepted', 'dispatched', 'delivered', 'cancelled'], default: 'placed', index: true },
+    notes: { type: String, maxlength: 500 },
+    placedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    acceptedAt: Date,
+    dispatchedAt: Date,
+    deliveredAt: Date,
+  },
+  { timestamps: true },
+);
+schema.index({ retailer: 1, createdAt: -1 });
+schema.index({ processor: 1, createdAt: -1 });
+
+export const Order = mongoose.model('Order', schema);

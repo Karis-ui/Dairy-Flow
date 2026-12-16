@@ -1,0 +1,18 @@
+{
+  "name": "dairyflow",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c green,blue \"npm run dev --prefix dairytrace/server\" \"npm run dev --prefix dairytrace/client\"",
+    "build": "npm run build --prefix dairytrace/client",
+    "test": "npm test --prefix dairytrace/client",
+    "start": "npm run start --prefix dairytrace/server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.0"
+  }
+}

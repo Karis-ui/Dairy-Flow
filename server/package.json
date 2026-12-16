@@ -1,0 +1,41 @@
+{
+  "name": "dairytrace-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "DairyTrace API: dairy value-chain traceability (farm to retail)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon --watch src src/server.js",
+    "seed": "node src/scripts/seed.js",
+    "db:indexes": "node src/scripts/syncIndexes.js",
+    "lint": "eslint src tests",
+    "test": "vitest run"
+  },
+  "engines": { "node": ">=18.18.0" },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "compression": "^1.7.5",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.9.5",
+    "pino": "^9.6.0",
+    "pino-http": "^10.4.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.18.0",
+    "eslint": "^9.18.0",
+    "globals": "^15.14.0",
+    "nodemon": "^3.1.9",
+    "pino-pretty": "^13.0.0",
+    "supertest": "^7.0.0",
+    "vitest": "^2.1.8"
+  }
+}
