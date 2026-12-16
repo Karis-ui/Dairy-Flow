@@ -5,6 +5,8 @@ import auth from './auth.routes.js';
 import users from './users.routes.js';
 import data from './data.routes.js';
 import flow from './flow.routes.js';
+import ingest from './ingest.routes.js';
+import webhooks from './webhooks.routes.js';
 
 const router = Router();
 
@@ -19,6 +21,8 @@ router.use(authenticate);
 router.use('/users', users);
 router.use('/mpesa', mpesa);
 router.use('/admin', admin);
+router.use('/webhooks',webhooks);
+router.use(ingest);
 router.use(data);
 router.use(flow);
 
