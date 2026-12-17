@@ -26,6 +26,10 @@ export const roles = {
         { label: "Farmers", path: "farmers", icon: Users },
         { label: "Facilities", path: "facilities", icon: Building2 }
       ] },
+      { section: "Administration", items: [
+        { label: "Users", path: "users", icon: Users },
+        { label: "Audit log", path: "audit", icon: Activity }
+      ] },
       { section: "Insight", items: [
         { label: "Trace a lot", path: "trace", icon: ScanSearch },
         { label: "Alerts", path: "alerts", icon: Bell, badge: "9+", alert: true }

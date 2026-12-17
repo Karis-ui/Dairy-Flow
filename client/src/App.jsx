@@ -25,15 +25,20 @@ function WorkspaceGate({ children }) {
   return children;
 }
 
+function PublicRouteTransition({ children }) {
+  const location = useLocation();
+  return <div className="public-route-transition" key={location.pathname}>{children}</div>;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
         <CollectionProvider>
           <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/shop" element={<ShopPage />} />
+            <Route path="/" element={<PublicRouteTransition><HomePage /></PublicRouteTransition>} />
+            <Route path="/login" element={<PublicRouteTransition><LoginPage /></PublicRouteTransition>} />
+            <Route path="/shop" element={<PublicRouteTransition><ShopPage /></PublicRouteTransition>} />
             <Route path="/workspace/:role" element={<WorkspaceGate><OperationsLayout /></WorkspaceGate>}>
               <Route index element={<Navigate to="trace" replace />} />
               <Route path=":section" element={<WorkspacePage />} />

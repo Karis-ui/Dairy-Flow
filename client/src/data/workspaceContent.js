@@ -14,6 +14,8 @@ export const sectionContent = {
     orders: { title: "Orders", eyebrow: "CUSTOMER FULFILLMENT", description: "Review retailer orders and follow their progress from placement to delivery.", icon: PackageCheck, action: "Create order", columns: ["ORDER", "RETAILER", "PLACED", "ITEMS", "STATUS"], rows: "orders" },
     farmers: { title: "Farmers", eyebrow: "FARMER NETWORK", description: "Review active farmers and their latest delivery activity across your cooperative.", icon: Users, action: "Add farmer", columns: ["FARMER", "LOCATION", "TYPE", "TODAY", "STATUS"], rows: "partners" },
     facilities: { title: "Facilities", eyebrow: "CONNECTED LOCATIONS", description: "Monitor collection points, chilling centers, and processing facilities in your network.", icon: Building2, action: "Add facility", columns: ["FACILITY", "LOCATION", "TYPE", "TODAY", "STATUS"], rows: "partners" },
+    users: { title: "User management", eyebrow: "ADMINISTRATION", description: "Manage workspace access and invite people with the right role and facility.", icon: Users, action: "Add user", columns: ["USER", "EMAIL", "ROLE", "FACILITY", "STATUS"], rows: "users" },
+    audit: { title: "Audit log", eyebrow: "ADMINISTRATION", description: "Review account, payment, and operational changes recorded across the network.", icon: Activity, action: null, columns: ["ACTOR", "ACTION", "RECORD", "DATE & TIME", "ROLE"], rows: "audit" },
     alerts: { title: "Alerts", eyebrow: "NEEDS ATTENTION", description: "Review cold-chain readings and other operational items that may need follow-up.", icon: Bell, action: "Review cold storage", columns: ["LOCATION", "ASSET", "LAST CHECK", "TEMPERATURE", "STATUS"], rows: "cold" }
   },
   farmer: {
@@ -67,6 +69,8 @@ export const sectionRows = {
     { name: "COL-2406", location: "David Kamau · Ruiru Collection", category: "08:16 AM", volume: "342 L", status: "Chilled" },
     { name: "COL-2405", location: "Mary Njeri · Kiambu Central", category: "07:58 AM", volume: "158 L", status: "Received" }
   ],
+  users: [],
+  audit: [],
   quality: qualityRows, cold: coldChainRows, partners: partnerRows, payments: paymentRows,
   reports: [
     { name: "Daily collection summary", location: "All collection points", category: "Today · 6:00 AM", volume: "12,840 L", status: "Ready" },

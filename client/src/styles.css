@@ -65,6 +65,16 @@ button { cursor: pointer; }
 .topbar-user .profile-avatar { width: 29px; height: 29px; flex-basis: 29px; }
 .mobile-menu { display: none; border: 0; padding: 4px; color: #54665c; background: transparent; }
 .page-content { max-width: 1600px; margin: 0 auto; padding: 31px 36px 20px; }
+.route-transition,.public-route-transition {
+  animation: public-route-enter 2.4s cubic-bezier(.22,.61,.36,1) both;
+}
+@keyframes public-route-enter {
+  from { clip-path: inset(0 0 100% 0 round 2px); opacity: .35; }
+  to { clip-path: inset(0 0 0 0 round 2px); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .route-transition,.public-route-transition { animation: none; }
+}
 .welcome-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
 .eyebrow { display: flex; align-items: center; gap: 12px; color: #97a39a; font-size: 9px; letter-spacing: 1.05px; font-weight: 700; }
 .welcome-row h1 { margin: 9px 0 5px; color: #263a30; font: 700 25px "Manrope", sans-serif; letter-spacing: -.8px; }

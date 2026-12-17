@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { ArrowRight, Bell, Boxes, ClipboardCheck, CloudSun, Droplets, Factory, Milk, PackageCheck, Plus, Snowflake, Truck, Users, Wallet } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useOutletContext } from "react-router-dom";
 import ActivityPanel from "../../components/ActivityPanel.jsx";
 import AddCollectionDialog from "../../components/AddCollectionDialog.jsx";
 import CollectionsTable from "../../components/CollectionsTable.jsx";
@@ -12,6 +12,7 @@ import { roleOverviewContent, sectionRows } from "../../data/workspaceContent.js
 import { getRole } from "../../data/navigation.js";
 import WorkspaceTable from "./WorkspaceTable.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
+import { translate } from "../../data/localization.js";
 import useApiData from "../../api/useApiData.js";
 import { apiRequest } from "../../api/client.js";
 import { dashboardActivity, dashboardMetrics, endpointForWorkspace, mapWorkspaceRows, summaryPath } from "../../api/workspaceData.js";
@@ -23,6 +24,8 @@ const overviewSection = { admin: "collections", finance: "collections", inspecto
 export default function WorkspaceOverviewPage({ roleKey }) {
   const role = getRole(roleKey);
   const config = roleOverviewContent[roleKey] || roleOverviewContent.admin;
+  const { locale } = useOutletContext();
+  const t = (value) => translate(value, locale);
   const { collections, addCollection } = useCollections();
   const { isAuthenticated } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -49,23 +52,24 @@ export default function WorkspaceOverviewPage({ roleKey }) {
     return mapWorkspaceRows(data, overviewSection[roleKey], roleKey);
   }, [roleKey]);
   const dashboardRows = useApiData(dashboardRowsPath, fallbackDashboardRows, mapDashboardRows);
-  const liveMetrics = summary.data ? dashboardMetrics(summary.data, roleKey) : config.metrics;
+  const liveMetrics = (summary.data ? dashboardMetrics(summary.data, roleKey) : config.metrics)
+    .map(([title, value, unit, delta, tone, icon]) => [t(title), value, t(unit), t(delta), tone, icon || metricIcons[title], title]);
   const activityEvents = summary.data ? dashboardActivity(summary.data) : null;
 
   return (
     <>
       <div className="welcome-row">
-        <div><div className="eyebrow">{new Intl.DateTimeFormat("en-KE", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date()).toUpperCase()} <span className="weather"><CloudSun size={13} /> 21°C · Kiambu</span></div><h1>{config.greeting} <span>✳</span></h1><p>{config.summary}</p></div>
-        <button className="primary-button add-button" onClick={() => roleKey === "admin" || roleKey === "collection" ? setDialogOpen(true) : navigate(`/workspace/${roleKey}/${actionPath}`)}><Plus size={17} />{actionLabel}</button>
+        <div><div className="eyebrow">{new Intl.DateTimeFormat(locale === "sw" ? "sw-KE" : "en-KE", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date()).toUpperCase()} <span className="weather"><CloudSun size={13} /> 21°C · Kiambu</span></div><h1>{t(config.greeting)} <span>✳</span></h1><p>{t(config.summary)}</p></div>
+        <button className="primary-button add-button" onClick={() => roleKey === "admin" || roleKey === "collection" ? setDialogOpen(true) : navigate(`/workspace/${roleKey}/${actionPath}`)}><Plus size={17} />{t(actionLabel)}</button>
       </div>
-      <div className="stats-grid">{liveMetrics.map(([title, value, unit, delta, tone, icon], index) => <MetricCard key={title} title={title} value={value} unit={unit} delta={delta} deltaLabel={summary.data ? delta : index === 0 ? "compared to last period" : "this week"} tone={tone} icon={icon || metricIcons[title] || Droplets} trend={title === "Pending payouts" ? "down" : "up"} />)}</div>
+      <div className="stats-grid">{liveMetrics.map(([title, value, unit, delta, tone, icon, metricKey], index) => <MetricCard key={metricKey} title={title} value={value} unit={unit} delta={delta} deltaLabel={summary.data ? delta : index === 0 ? "compared to last period" : "this week"} tone={tone} icon={icon || Droplets} trend={metricKey === "Pending payouts" ? "down" : "up"} />)}</div>
       {roleKey === "admin" ? <>
         <div className="insights-grid"><VolumeChart collections={summary.data?.collections} /><QualityPanel collections={summary.data?.collections} /></div>
         <div className="lower-grid"><CollectionsTable collections={dashboardRows.data} onAdd={() => setDialogOpen(true)} /><ActivityPanel events={activityEvents} /></div>
-        <div className="network-strip"><div className="network-summary"><div className="network-icon"><Factory size={18} /></div><div><strong>Your network at a glance</strong><span>{summary.data ? "Partner totals are illustrative until the API exposes network counts." : "Everything connected, every step accounted for."}</span></div></div><div className="network-nodes"><span><i className="node-green" /> 12 collection points</span><b>·</b><span><i className="node-blue" /> 4 chilling centers</span><b>·</b><span><i className="node-amber" /> 3 processors</span><b>·</b><span><i className="node-purple" /> 28 retailers</span></div><Link to="/workspace/admin/partners" aria-label="Explore network"><ArrowRight size={17} /></Link></div>
+        <div className="network-strip"><div className="network-summary"><div className="network-icon"><Factory size={18} /></div><div><strong>{t("Your network at a glance")}</strong><span>{summary.data ? t("Partner totals are illustrative until the API exposes network counts.") : t("Everything connected, every step accounted for.")}</span></div></div><div className="network-nodes"><span><i className="node-green" /> 12 {t("collection points")}</span><b>·</b><span><i className="node-blue" /> 4 {t("chilling centers")}</span><b>·</b><span><i className="node-amber" /> 3 {t("processors")}</span><b>·</b><span><i className="node-purple" /> 28 {t("retailers")}</span></div><Link to="/workspace/admin/partners" aria-label={t("Explore network")}><ArrowRight size={17} /></Link></div>
       </> : <div className="role-dashboard-grid">
-        <section className="panel role-focus-panel"><div className="panel-heading"><div><h2>{roleKey === "farmer" ? "Farm performance" : roleKey === "collection" ? "Collection activity" : roleKey === "chilling" ? "Cold-chain status" : roleKey === "processor" ? "Production at a glance" : "Store activity"}</h2><p>Your latest operational updates</p></div><Link className="text-link" to={`/workspace/${roleKey}/${actionPath}`}>View details <ArrowRight size={14} /></Link></div>
-          {roleKey === "farmer" ? <div className="farmer-highlight"><div className="farmer-highlight-value">{summary.data?.last30d?.volumeL ?? "4,820"} <span>litres in the last 30 days</span></div><div className="farmer-progress"><i /></div><div className="farmer-highlight-note">Delivery and quality details are available in your farm records.</div><div className="highlight-facts"><span>{summary.data?.last30d?.lots ?? 12} delivery days</span><span>{summary.data?.last30d?.rejected ?? 0} rejected deliveries</span><span>{summary.data?.farmer?.collectionPoint?.name || "Collection point assigned"}</span></div></div> : <WorkspaceTable columns={["ACTIVITY", "LOCATION / DETAIL", "UPDATED", "VOLUME / READING", "STATUS"]} rows={dashboardRows.data} compact />}
+        <section className="panel role-focus-panel"><div className="panel-heading"><div><h2>{t(roleKey === "farmer" ? "Farm performance" : roleKey === "collection" ? "Collection activity" : roleKey === "chilling" ? "Cold-chain status" : roleKey === "processor" ? "Production at a glance" : "Store activity")}</h2><p>{t("Your latest operational updates")}</p></div><Link className="text-link" to={`/workspace/${roleKey}/${actionPath}`}>{t("View details")} <ArrowRight size={14} /></Link></div>
+          {roleKey === "farmer" ? <div className="farmer-highlight"><div className="farmer-highlight-value">{summary.data?.last30d?.volumeL ?? "4,820"} <span>{t("litres in the last 30 days")}</span></div><div className="farmer-progress"><i /></div><div className="farmer-highlight-note">{t("Delivery and quality details are available in your farm records.")}</div><div className="highlight-facts"><span>{summary.data?.last30d?.lots ?? 12} {t("delivery days")}</span><span>{summary.data?.last30d?.rejected ?? 0} {t("rejected deliveries")}</span><span>{summary.data?.farmer?.collectionPoint?.name || t("Collection point assigned")}</span></div></div> : <WorkspaceTable columns={["ACTIVITY", "LOCATION / DETAIL", "UPDATED", "VOLUME / READING", "STATUS"].map(t)} rows={dashboardRows.data} compact />}
         </section>
         <ActivityPanel events={activityEvents} />
       </div>}

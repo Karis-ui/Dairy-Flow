@@ -5,7 +5,7 @@ const titleCase = (value) => text(value).replaceAll("_", " ").replace(/\b\w/g, (
 const arr = (value) => Array.isArray(value) ? value : [];
 
 export function endpointForWorkspace(role, section) {
-  if (section === "profile") return role === "farmer" ? "/me/summary" : "/auth/me";
+  if (section === "profile") return null;
   if (role === "farmer") {
     if (section === "deliveries") return "/me/collections";
     return null;
@@ -31,6 +31,8 @@ export function endpointForWorkspace(role, section) {
     deliveries: role === "retailer" ? "/orders" : null,
     partners: "/farmers",
     farmers: "/farmers",
+    users: role === "admin" ? "/users?limit=100" : null,
+    audit: role === "admin" ? "/audit?limit=100" : null,
     facilities: "/facilities",
     alerts: "/alerts",
   };
@@ -88,6 +90,26 @@ export function mapWorkspaceRows(data, section, role) {
       category: titleCase(row.type),
       volume: row.capacityL == null ? "—" : `${row.capacityL} L`,
       status: titleCase(row.status || "active"),
+    }));
+  }
+  if (section === "users") {
+    return rows.map((row) => ({
+      id: row._id,
+      name: text(row.name),
+      location: text(row.email),
+      category: titleCase(row.role),
+      volume: nameOf(row.facility || row.farmer),
+      status: titleCase(row.status || "active"),
+    }));
+  }
+  if (section === "audit") {
+    return rows.map((row) => ({
+      id: row._id,
+      name: text(row.actorName || row.role || "System"),
+      location: titleCase(row.action),
+      category: [row.entity, row.entityId].filter(Boolean).join(" · ") || "—",
+      volume: dateOf(row.at),
+      status: titleCase(row.role || "system"),
     }));
   }
   if (["partners", "farmers"].includes(section)) {

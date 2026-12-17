@@ -48,6 +48,12 @@ export function AuthProvider({ children }) {
     return user;
   }, []);
 
+  const updateUser = useCallback((updates) => {
+    setSession((current) => current.user
+      ? { ...current, user: { ...current.user, ...updates } }
+      : current);
+  }, []);
+
   const startPreview = useCallback((role) => {
     window.sessionStorage.setItem("dairyflow.previewRole", role);
     setSession({ status: "preview", user: null, previewRole: role });
@@ -66,10 +72,11 @@ export function AuthProvider({ children }) {
     ...session,
     signIn,
     signOut,
+    updateUser,
     startPreview,
     isAuthenticated: session.status === "authenticated",
     isPreview: session.status === "preview",
-  }), [session, signIn, signOut, startPreview]);
+  }), [session, signIn, signOut, updateUser, startPreview]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

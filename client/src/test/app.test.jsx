@@ -17,16 +17,20 @@ describe("DairyFlow public and workspace journeys", () => {
   beforeEach(() => {
     window.history.replaceState({}, "", "/");
     window.sessionStorage.removeItem("dairyflow.previewRole");
+    window.localStorage.removeItem("dairyflow.theme");
+    window.localStorage.removeItem("dairyflow.locale");
   });
 
   it("introduces the dairy chain and routes workspace visitors through sign-in", async () => {
     const user = userEvent.setup();
-    renderAt("/");
+    const { container } = renderAt("/");
 
     expect(screen.getByRole("heading", { name: /good dairy has a whole story/i })).toBeInTheDocument();
     expect(within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("link", { name: "Shop dairy" })).toHaveAttribute("href", "/shop");
+    const previousPublicRoute = container.querySelector(".public-route-transition");
     await user.click(screen.getByRole("link", { name: /i’m a farmer/i }));
     expect(await screen.findByRole("heading", { name: "Your work starts here." })).toBeInTheDocument();
+    expect(container.querySelector(".public-route-transition")).not.toBe(previousPublicRoute);
     await user.click(screen.getByRole("button", { name: "Open sample preview" }));
     expect(await screen.findByRole("heading", { name: "Trace a lot" })).toBeInTheDocument();
   });
@@ -92,6 +96,43 @@ describe("DairyFlow public and workspace journeys", () => {
     const table = screen.getByRole("table");
     expect(within(table).getByText("Limuru Cooling Hub")).toBeInTheDocument();
     expect(within(table).getByText("3.8°C")).toBeInTheDocument();
+  });
+
+  it("shows the administration user and audit sections", async () => {
+    const user = userEvent.setup();
+    const { container } = renderAt("/workspace/admin/users");
+
+    expect(screen.getByRole("heading", { name: "User management", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Users" })).toHaveAttribute("href", "/workspace/admin/users");
+    const previousRoute = container.querySelector(".route-transition");
+    await user.click(screen.getByRole("link", { name: "Audit log" }));
+    expect(screen.getByRole("heading", { name: "Audit log", level: 1 })).toBeInTheDocument();
+    expect(container.querySelector(".route-transition")).not.toBe(previousRoute);
+  });
+
+  it("provides account and security settings to every workspace role", async () => {
+    const user = userEvent.setup();
+    renderAt("/workspace/farmer/profile");
+
+    expect(screen.getByRole("heading", { name: "Settings", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Account" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Security" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "System rules" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Security" }));
+    expect(screen.getByRole("heading", { name: "Change password" })).toBeInTheDocument();
+    expect(screen.getByText("Sign in to view active sessions.")).toBeInTheDocument();
+  });
+
+  it("applies saved appearance and language choices across the workspace", async () => {
+    const user = userEvent.setup();
+    renderAt("/workspace/admin/profile");
+
+    await user.click(screen.getByRole("button", { name: "Light" }));
+    expect(screen.getByRole("button", { name: "Light" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "Kiswahili" }));
+
+    expect(within(screen.getByRole("navigation", { name: "Workspace navigation" })).getByRole("link", { name: "Watumiaji" })).toBeInTheDocument();
   });
 
   it("uses quality-specific fields and saves the selected batch grade", async () => {

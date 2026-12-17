@@ -1,9 +1,10 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, Plus } from "lucide-react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import AddCollectionDialog from "../../components/AddCollectionDialog.jsx";
 import MetricCard from "../../components/MetricCard.jsx";
 import WorkspaceActionDialog from "../../components/WorkspaceActionDialog.jsx";
+import CreateUserDialog from "../../components/CreateUserDialog.jsx";
 import { useCollections } from "../../context/CollectionContext.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { getRole } from "../../data/navigation.js";
@@ -16,6 +17,7 @@ import WorkspaceTable from "./WorkspaceTable.jsx";
 import TracePage from "./TracePage.jsx";
 import QualityTestDialog from "../../components/QualityTestDialog.jsx";
 import TankReadingDialog from "../../components/TankReadingDialog.jsx";
+import SettingsPage from "./SettingsPage.jsx";
 
 const sectionMetrics = {
   collections: [["Collected today", "12,840", "L", "8.2% vs. yesterday", "green"], ["Deliveries", "86", "", "Across 12 points", "mint"], ["Awaiting chilling", "2,420", "L", "3 loads", "amber"], ["Average quality", "96.8", "%", "Above target", "blue"]],
@@ -26,7 +28,7 @@ const sectionMetrics = {
 
 function PageHeading({ config, onAction, actionLabel }) {
   const Icon = config.icon;
-  return <div className="section-page-heading"><div className="section-heading-copy"><div className="eyebrow">{config.eyebrow}</div><h1>{config.title}</h1><p>{config.description}</p></div><button className="primary-button" onClick={onAction}><Plus size={16} />{actionLabel}</button><span className="section-heading-icon"><Icon size={25} /></span></div>;
+  return <div className="section-page-heading"><div className="section-heading-copy"><div className="eyebrow">{config.eyebrow}</div><h1>{config.title}</h1><p>{config.description}</p></div>{actionLabel && <button className="primary-button" onClick={onAction}><Plus size={16} />{actionLabel}</button>}<span className="section-heading-icon"><Icon size={25} /></span></div>;
 }
 
 function ActionNotice({ message, onClose }) {
@@ -44,8 +46,11 @@ export default function WorkspacePage() {
   const [actionOpen, setActionOpen] = useState(false);
   const [qualityOpen, setQualityOpen] = useState(false);
   const [tankReadingOpen, setTankReadingOpen] = useState(false);
+  const [userDialogOpen, setUserDialogOpen] = useState(false);
+  const [createdUser, setCreatedUser] = useState(null);
   const [notice, setNotice] = useState("");
   const navigate = useNavigate();
+  useEffect(() => { setCreatedUser(null); }, [section]);
   const initialRows = useMemo(() => config ? (section === "collections" || section === "intake" ? collections.map((item) => ({ name: item.id, location: `${item.farmer} · ${item.point}`, category: item.time, volume: `${item.volume} L`, status: item.status })) : sectionRows[config.rows] || []) : [], [config, section, collections]);
   const apiPath = endpointForWorkspace(roleKey, section);
   const mapRows = useCallback((data) => mapWorkspaceRows(data, section, roleKey), [section, roleKey]);
@@ -55,6 +60,8 @@ export default function WorkspacePage() {
 
   if (section === "trace") return <TracePage />;
   if (section === "overview") return <WorkspaceOverviewPage roleKey={roleKey} />;
+  if (section === "profile") return <SettingsPage />;
+  if (["users", "audit"].includes(section) && roleKey !== "admin") return <Navigate to={`/workspace/${roleKey}/overview`} replace />;
   if (!config) return <Navigate to={`/workspace/${roleKey}/overview`} replace />;
 
   const metrics = sectionMetrics[section] || [["Items in view", "18", "", "Updated today", "green"], ["Activity today", "42", "", "Across your network", "mint"], ["Needs attention", "2", "", "Review recommended", "amber"], ["Performance", "96.8", "%", "On track", "blue"]];
@@ -95,6 +102,15 @@ export default function WorkspacePage() {
     window.setTimeout(() => setNotice(""), 3000);
   }
 
+  async function saveUser(form) {
+    const result = await apiRequest("/users", { method: "POST", body: form });
+    if (!result?.user || !result.temporaryPassword) {
+      throw new Error("The server did not return the new user's temporary password.");
+    }
+    setCreatedUser({ name: result.user.name, email: result.user.email, password: result.temporaryPassword });
+    apiRows.reload();
+  }
+
   async function handleRowAction(row) {
     if (section !== "alerts" || !row.id || !isAuthenticated) return;
     await apiRequest(`/alerts/${row.id}/ack`, { method: "POST" });
@@ -104,7 +120,11 @@ export default function WorkspacePage() {
   }
 
   function handleAction() {
-    if (section === "collections" || section === "intake") setDialogOpen(true);
+    if (section === "users") {
+      if (isAuthenticated) setUserDialogOpen(true);
+      else setNotice("Sign in as an administrator to add users");
+    }
+    else if (section === "collections" || section === "intake") setDialogOpen(true);
     else if (section === "quality" && isAuthenticated && ["admin", "collection", "inspector"].includes(roleKey)) setQualityOpen(true);
     else if (["cold-chain", "temperature"].includes(section) && isAuthenticated && ["admin", "chilling"].includes(roleKey)) setTankReadingOpen(true);
     else if (roleKey === "retailer" && ["catalog", "deliveries"].includes(section)) navigate("/shop");
@@ -128,6 +148,10 @@ export default function WorkspacePage() {
 
   return <>
     <div className="section-page"><PageHeading config={config} onAction={handleAction} actionLabel={actionLabel} />
+      {createdUser && <div className="admin-credential-notice" role="status">
+        <div><strong>User created: {createdUser.name} ({createdUser.email})</strong><span>Save this temporary password now; it will not be shown again.</span><code>{createdUser.password}</code></div>
+        <button type="button" onClick={() => setCreatedUser(null)} aria-label="Dismiss temporary password">×</button>
+      </div>}
       <div className="stats-grid section-metrics">{(isAuthenticated && apiPath && !apiRows.isFallback ? [
         ["Records in view", String(apiRows.data.length), "", "From the server", "green"],
         ["Active records", String(apiRows.data.filter((row) => /active|accepted|available|on track|delivered/i.test(row.status)).length), "", "Current results", "mint"],
@@ -141,6 +165,7 @@ export default function WorkspacePage() {
     {dialogOpen && <AddCollectionDialog onClose={() => setDialogOpen(false)} onSave={saveCollection} />}
     {qualityOpen && <QualityTestDialog onClose={() => setQualityOpen(false)} onSave={saveQualityTest} />}
     {tankReadingOpen && <TankReadingDialog onClose={() => setTankReadingOpen(false)} onSave={saveTankReading} />}
+    {userDialogOpen && <CreateUserDialog onClose={() => setUserDialogOpen(false)} onSave={saveUser} />}
     {actionOpen && <WorkspaceActionDialog title={actionLabel} fields={actionFields[`${roleKey}.${section}`]} onClose={() => setActionOpen(false)} onSave={saveAction} />}
     <ActionNotice message={notice} onClose={() => setNotice("")} />
   </>;
