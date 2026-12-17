@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { env } from '../../config/env.js';
-import {logger} from '../../config/logger.js';
-import {ApiError} from '../../utils/ApiError.js';
+import { logger } from '../../config/logger.js';
+import { ApiError } from '../../utils/ApiError.js';
 
 const mock = {
   async send({ amountMinor }) {
@@ -14,43 +14,86 @@ const MPESA_BASE = {
   sandbox: 'https://sandbox.safaricom.co.ke',
   production: 'https://api.safaricom.co.ke',
 };
-let cachedToken = {value:null, expiresAt:0};
+let cachedToken = { value: null, expiresAt: 0 };
 
 async function getMpesaToken() {
-  if(cachedToken.value && Date.now() < cachedToken.expiresAt - 60_00){
+  if (cachedToken.value && Date.now() < cachedToken.expiresAt - 60_000) {
     return cachedToken.value;
   }
-  const {MPESA_CONSUMER_KEY, MPESA_CONSUMER_SECRET, MPESA_ENVIRONMENT} = env;
-  if(!MPESA_CONSUMER_KEY || !MPESA_CONSUMER_SECRET){
-    throw new ApiError(500, 'MPESA_CONFIG_ERROR', 'Missing M-Pesa configuration');
-  }
-  const basic = Buffer.from(`${MPESA_CONSUMER_KEY}:${MPESA_CONSUMER_SECRET}`).toString('base64');
-  const url = `${MPESA_BASE[MPESA_ENVIRONMENT]}/oauth/v1/generate?grant_type=client_credentials`;
+  const { MPESA_CONSUMER_KEY, MPESA_CONSUMER_SECRET, MPESA_ENVIRONMENT } = env;
   const auth = Buffer.from(`${MPESA_CONSUMER_KEY}:${MPESA_CONSUMER_SECRET}`).toString('base64');
-  const res = await fetch(url, { headers: { Authorization: `Basic ${auth}` } });
-
-  if(!res.ok){
-    throw new ApiError(500, 'MPESA_AUTH_ERROR', `Failed to get M-Pesa token: ${res.status} ${res.statusText}`);
+  const url = `${MPESA_BASE[MPESA_ENVIRONMENT]}/oauth/v1/generate?grant_type=client_credentials`;
+  const res = await fetch(url, {
+    headers: { Authorization: `Basic ${auth}` },
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) {
+    logger.warn({ status: res.status }, 'M-Pesa token request failed');
+    throw new ApiError(502, 'MPESA_AUTH_ERROR', 'Could not authenticate with the payment provider');
   }
-  const tokenData = await res.json();
-  cachedToken = { value: tokenData.access_token, expiresAt: Date.now() + (tokenData.expires_in - 60) * 1000 };
+
+  let tokenData;
+  try {
+    tokenData = await res.json();
+  } catch {
+    throw new ApiError(502, 'MPESA_RESPONSE_ERROR', 'The payment provider returned an invalid response');
+  }
+  const expiresIn = Number(tokenData.expires_in);
+  if (!tokenData.access_token || !Number.isFinite(expiresIn) || expiresIn <= 0) {
+    throw new ApiError(502, 'MPESA_RESPONSE_ERROR', 'The payment provider returned an invalid token');
+  }
+  cachedToken = { value: tokenData.access_token, expiresAt: Date.now() + expiresIn * 1000 };
   return cachedToken.value;
 }
 
-function normalizePhone(account){
+function normalizePhone(account) {
   const digits = String(account || '').replace(/\D/g, '');
-  if(digits.startsWith('254') && digits.length === 12) return digits;
-  if(digits.startsWith('0') && digits.length === 10) return '254' + digits.slice(1);
-  if(digits.startsWith('7') && digits.length === 9) return '254' + digits;
-  if(digits.startsWith('1') && digits.length === 10) return '254' + digits; 
+  if (digits.startsWith('254') && digits.length === 12) return digits;
+  if (digits.startsWith('0') && digits.length === 10) return `254${digits.slice(1)}`;
+  if (digits.startsWith('7') && digits.length === 9) return `254${digits}`;
+  if (digits.startsWith('1') && digits.length === 10) return `254${digits}`;
   throw new ApiError(400, 'INVALID_PHONE', `Unrecognized Kenyan phone number: ${account}`);
 }
 
+function callbackParameters(result) {
+  const raw = result.ResultParameters?.ResultParameter;
+  const items = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  return Object.fromEntries(items.filter((item) => item?.Key).map((item) => [item.Key, item.Value]));
+}
+
+function parseCallback(body, kind) {
+  const result = body?.Result;
+  if (!result || typeof result !== 'object' || !result.ConversationID) return null;
+  const params = callbackParameters(result);
+  const rawAmount = params.TransactionAmount;
+  const amount = rawAmount == null ? null : Number(rawAmount);
+  return {
+    kind,
+    conversationId: String(result.ConversationID),
+    originatorConversationId: result.OriginatorConversationID
+      ? String(result.OriginatorConversationID)
+      : null,
+    resultCode: Number(result.ResultCode),
+    resultDesc: String(result.ResultDesc || ''),
+    receipt: result.TransactionID || params.TransactionReceipt
+      ? String(result.TransactionID || params.TransactionReceipt)
+      : null,
+    amountMinor: amount != null && Number.isFinite(amount) ? Math.round(amount * 100) : null,
+    receiverName: params.ReceiverPartyPublicName ? String(params.ReceiverPartyPublicName) : null,
+  };
+}
+
+export const parseResult = (body) => parseCallback(body, 'result');
+export const parseTimeout = (body) => parseCallback(body, 'timeout');
+
 const mpesa = {
-  isAsync:true,
-  async send({account,amountMinor,reference,remarks}) {
-    if(amountMinor <= 0)return { ok: false, error: 'Nothing to pay' };
-    if(amountMinor % 100 !== 0)return { ok: false, error: 'B2C transactions must be in multiples of 100' };
+  isAsync: true,
+  async send({ account, amountMinor, reference, remarks }) {
+    if (amountMinor <= 0) return { ok: false, error: 'Nothing to pay' };
+    if (amountMinor % 100 !== 0) {
+      return { ok: false, error: 'B2C transactions must be in multiples of 100' };
+    }
+
     const token = await getMpesaToken();
     const phone = normalizePhone(account);
     const body = {
@@ -67,65 +110,34 @@ const mpesa = {
       Occasion: reference.slice(0, 100),
     };
     const url = `${MPESA_BASE[env.MPESA_ENVIRONMENT]}/mpesa/b2c/v3/paymentrequest`;
-    const res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal:AbortSignal.timeout(15_000) });
-    const tet = await res.text();
-    let data;
-    try{
-      data = JSON.parse(tet);
-    }catch(e){
-      logger.warn(`Failed to parse M-Pesa response: ${tet}`);
-      throw new ApiError(500, 'MPESA_RESPONSE_ERROR', `Failed to parse M-Pesa response: ${tet}`);
-    }
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
+    });
 
-    if(!res.ok || data.ResponseCode !== '0'){
-      logger.warn(`M-Pesa request failed: ${res.status} ${res.statusText} - ${tet}`);
-      throw new ApiError(500, 'MPESA_REQUEST_ERROR', `M-Pesa request failed: ${res.status} ${res.statusText} - ${tet}`);
-      return {
-        ok: false,
-        error: data.errorMessage || data.ResponseDescription || `M-Pesa request failed (${res.status})`,
-        code: data.errorCode || res.status,
-      };
+    let data;
+    try {
+      data = await res.json();
+    } catch {
+      logger.warn({ status: res.status }, 'M-Pesa payment request returned invalid JSON');
+      throw new ApiError(502, 'MPESA_RESPONSE_ERROR', 'The payment provider returned an invalid response');
+    }
+    if (!res.ok || data.ResponseCode !== '0') {
+      logger.warn({ status: res.status, responseCode: data.ResponseCode }, 'M-Pesa payment request failed');
+      throw new ApiError(502, 'MPESA_REQUEST_ERROR', 'The payment provider could not accept this payout');
     }
     return {
-        ok: true,
-        accepted: true,
-        ref: data.ConversationID,
-        originatorConversationId: data.OriginatorConversationID,
-        ref: data.ConversationID,
-    };
-  },
-
-  parseResult(body){
-    const r = body?.Result;
-    if(!r) return {kind:'invalid'};
-    const params = Object?.fromEntries(r.ResultParameters?.ResultParameter?.map(p=>[p.Key,p.Value]) || []);
-    return{
-      kind: 'result',
-      conversationId: r.ConversationID,
-      originatorConversationId: r.OriginatorConversationID,
-      resultCode: Number(r.ResultCode),
-      resultDesc: r.ResultDesc,
-      receipt: params.TransactionReceipt || null,
-      amountMinor: params.TransactionAmount != null ? Math.round(Number(params.TransactionAmount) * 100) : null,
-      receiverName: params.ReceiverPartyPublicName || null,
-    };
-  },
-
-  parseTimeout(body){
-    const r = body?.Result;
-    if(!r) return {kind:'invalid'};
-    return{
-      kind: 'timeout',
-      conversationId: r.ConversationID,
-      originatorConversationId: r.OriginatorConversationID,
-      resultCode: Number(r.ResultCode),
-      resultDesc: r.ResultDesc,
+      ok: true,
+      accepted: true,
+      ref: data.ConversationID,
+      conversationId: data.ConversationID,
+      originatorConversationId: data.OriginatorConversationID || reference,
     };
   },
 };
 
-const providers = {mock,mpesa};
-const selected = providers[env.PAYMENT_PROVIDER] ||mock;
-
-export const paymentProvider = { mock }[env.PAYMENT_PROVIDER];
-export {normalizePhone};
+const providers = { mock, mpesa };
+export const paymentProvider = providers[env.PAYMENT_PROVIDER];
+export { normalizePhone };

@@ -1,76 +1,49 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
-import { audit } from '../middleware/audit.js';
-import * as dash from '../services/dashboard.service.js';
-import * as report from '../services/report.service.js';
-import * as payment from '../services/payment.service.js';
-import * as catalog from '../services/report.service.js';
+import { validate } from '../middleware/validate.js';
+import { asyncHandler, ok } from '../utils/helpers.js';
+import { codes } from '../models/Counter.js';
 import { Facility } from '../models/Facility.js';
 import { Farmer } from '../models/Farmer.js';
 import { User } from '../models/User.js';
+import { audit } from '../services/audit.service.js';
+import { summary } from '../services/dashboard.service.js';
+import * as s from '../validators/schemas.js';
 
 const router = Router();
 router.use(requireAuth, requireRole('admin'));
 
-router.get('/dashboard', async (req, res, next) => {
-  try { res.json({ success: true, data: await dash.summary({ isAdmin: true }) }); }
-  catch (e) { next(e); }
-});
+router.get('/dashboard', asyncHandler(async (_req, res) => {
+  ok(res, await summary({ role: 'admin' }));
+}));
 
-router.get('/facilities', async (_req, res, next) => {
-  try { res.json({ success: true, data: await Facility.find() }); } catch (e) { next(e); }
-});
+router.get('/facilities', asyncHandler(async (_req, res) => {
+  ok(res, await Facility.find().sort({ type: 1, name: 1 }).lean());
+}));
 
-router.post('/facilities', audit('create', 'Facility'), async (req, res, next) => {
-  try { res.status(201).json({ success: true, data: await Facility.create(req.body) }); }
-  catch (e) { next(e); }
-});
+router.post('/facilities', validate({ body: s.facilities.create }), asyncHandler(async (req, res) => {
+  const facility = await Facility.create(req.body);
+  audit(req, 'facility.create', 'facility', facility._id);
+  ok(res, facility, undefined, 201);
+}));
 
-router.get('/farmers', async (_req, res, next) => {
-  try { res.json({ success: true, data: await Farmer.find().populate('user', 'name email') }); }
-  catch (e) { next(e); }
-});
+router.get('/farmers', asyncHandler(async (_req, res) => {
+  ok(res, await Farmer.find().populate('collectionPoint', 'name code').sort({ name: 1 }).lean());
+}));
 
-router.post('/farmers', audit('create', 'Farmer'), async (req, res, next) => {
-  try { res.status(201).json({ success: true, data: await Farmer.create(req.body) }); }
-  catch (e) { next(e); }
-});
+router.post('/farmers', validate({ body: s.farmers.create }), asyncHandler(async (req, res) => {
+  const farmer = await Farmer.create({ ...req.body, memberNo: await codes.farmer() });
+  audit(req, 'farmer.create', 'farmer', farmer._id);
+  ok(res, farmer, undefined, 201);
+}));
 
-router.get('/users', async (_req, res, next) => {
-  try { res.json({ success: true, data: await User.find() }); } catch (e) { next(e); }
-});
-
-router.post('/payments/run', audit('run', 'PaymentCycle'), async (req, res, next) => {
-  try { res.json({ success: true, data: await payment.runPayCycle(req.body) }); }
-  catch (e) { next(e); }
-});
-
-router.post('/payments/:id/transition', async (req, res, next) => {
-  try {
-    const data = await payment.transitionPayment(req.params.id, req.body.status, req.user.id, req.body.mpesaRef);
-    res.json({ success: true, data });
-  } catch (e) { next(e); }
-});
-
-router.post('/products', audit('create', 'Product'), async (req, res, next) => {
-  try { res.status(201).json({ success: true, data: await catalog.createProduct(req.body) }); }
-  catch (e) { next(e); }
-});
-
-router.get('/reports/collections', async (req, res, next) => {
-  try {
-    const csv = await report.collectionsReport(req.query);
-    res.setHeader('Content-Type', 'text/csv');
-    res.send(csv);
-  } catch (e) { next(e); }
-});
-
-router.get('/reports/payments', async (req, res, next) => {
-  try {
-    const csv = await report.paymentsReport(req.query);
-    res.setHeader('Content-Type', 'text/csv');
-    res.send(csv);
-  } catch (e) { next(e); }
-});
+router.get('/users', asyncHandler(async (_req, res) => {
+  const users = await User.find()
+    .select('name email phone role facility farmer status locale createdAt lastLoginAt')
+    .populate('facility', 'name code')
+    .sort({ createdAt: -1 })
+    .lean();
+  ok(res, users);
+}));
 
 export default router;

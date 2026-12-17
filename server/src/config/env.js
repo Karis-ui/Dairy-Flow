@@ -18,7 +18,7 @@ const schema = z.object({
   AT_API_KEY: z.string().optional(),
   AT_USERNAME: z.string().optional(),
   AT_SENDER_ID: z.string().optional(),
-  PAYMENT_PROVIDER: z.enum(['mock']).default('mock'),
+  PAYMENT_PROVIDER: z.enum(['mock', 'mpesa']).default('mock'),
   MPESA_ENVIRONMENT: z.enum(['sandbox', 'production']).default('sandbox'),
   MPESA_CONSUMER_KEY: z.string().optional(),
   MPESA_CONSUMER_SECRET: z.string().optional(),
@@ -27,6 +27,28 @@ const schema = z.object({
   MPESA_SECURITY_CREDENTIAL: z.string().optional(), 
   MPESA_B2C_RESULT_URL: z.string().url().optional(),
   MPESA_B2C_TIMEOUT_URL: z.string().url().optional(),
+  MPESA_CALLBACK_SECRET: z.string().min(32).optional(),
+  MPESA_ALLOWED_IPS: z.string().default(''),
+}).superRefine((config, ctx) => {
+  if (config.PAYMENT_PROVIDER !== 'mpesa') return;
+  for (const key of [
+    'MPESA_CONSUMER_KEY',
+    'MPESA_CONSUMER_SECRET',
+    'MPESA_SHORTCODE',
+    'MPESA_INITIATOR_NAME',
+    'MPESA_SECURITY_CREDENTIAL',
+    'MPESA_B2C_RESULT_URL',
+    'MPESA_B2C_TIMEOUT_URL',
+    'MPESA_CALLBACK_SECRET',
+  ]) {
+    if (!config[key]) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [key],
+        message: 'is required when PAYMENT_PROVIDER is mpesa',
+      });
+    }
+  }
 });
 
 const parsed = schema.safeParse(process.env);

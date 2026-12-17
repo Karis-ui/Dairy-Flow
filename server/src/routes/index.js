@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { authenticate } from '../middleware/auth.js';
 import auth from './auth.routes.js';
 import users from './users.routes.js';
+import admin from './admin.routes.js';
 import data from './data.routes.js';
 import flow from './flow.routes.js';
 import ingest from './ingest.routes.js';
@@ -17,11 +18,10 @@ router.get('/ready', (_req, res) => {
 });
 
 router.use('/auth', auth);
+router.use('/webhooks', webhooks);
 router.use(authenticate);
 router.use('/users', users);
-router.use('/mpesa', mpesa);
 router.use('/admin', admin);
-router.use('/webhooks',webhooks);
 router.use(ingest);
 router.use(data);
 router.use(flow);

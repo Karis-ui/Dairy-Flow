@@ -5,7 +5,7 @@ import { logger } from '../config/logger.js';
 import { AuditLog } from '../models/Trace.js';
 import { asyncHandler } from '../utils/helpers.js';
 import { ApiError } from '../utils/ApiError.js';
-import { parseResult } from '../services/payments/mpesa.js';
+import { parseResult, parseTimeout } from '../services/payments/provider.js';
 import { applyProviderResult } from '../services/payment.service.js';
 
 const router = Router();
@@ -27,13 +27,21 @@ function guard(req, _res, next) {
 
 for (const kind of ['result', 'timeout']) {
   router.post(`/mpesa/:secret/${kind}`, guard, asyncHandler(async (req, res) => {
-    const parsed = parseResult(req.body);
+    const parsed = kind === 'timeout' ? parseTimeout(req.body) : parseResult(req.body);
     if (parsed) {
-      const out = await applyProviderResult(parsed, kind);
+      const out = await applyProviderResult(parsed);
       if (out.handled) {
-        AuditLog.create({ actorName: 'M-Pesa callback', action: `payment.callback.${kind}`, entity: 'payment', entityId: String(out.id), meta: { code: parsed.code, outcome: out.outcome, duplicate: !!out.duplicate }, ip: req.ip, requestId: req.id })
+        AuditLog.create({
+          actorName: 'M-Pesa callback',
+          action: `payment.callback.${kind}`,
+          entity: 'payment',
+          entityId: String(out.payment?._id),
+          meta: { code: parsed.resultCode, outcome: out.status },
+          ip: req.ip,
+          requestId: req.id,
+        })
           .catch((err) => logger.error({ err }, 'audit write failed'));
-      } else logger.warn({ originatorId: parsed.originatorId }, 'M-Pesa callback for an unknown payment');
+      } else logger.warn({ originatorId: parsed.originatorConversationId }, 'M-Pesa callback for an unknown payment');
     }
     res.json(ACK); // always acknowledge a well-authenticated callback so Safaricom stops retrying it
   }));

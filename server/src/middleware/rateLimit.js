@@ -14,6 +14,7 @@ const base = {
 
 export const globalLimiter = rateLimit({ ...base, windowMs: 60_000, limit: 600 });
 export const authLimiter = rateLimit({ ...base, windowMs: 15 * 60_000, limit: 30 });
+export const deviceLimiter = rateLimit({...base,windowMs: 20 * 60_000,limit: 50});
 export const sensitiveLimiter = rateLimit({
   ...base,
   windowMs: 60_000,

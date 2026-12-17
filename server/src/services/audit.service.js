@@ -1,7 +1,6 @@
 import { AuditLog } from '../models/Trace.js';
 import { logger } from '../config/logger.js';
 
-/** Fire-and-forget: an audit write must never fail the user's request, but failures are logged. */
 export function audit(req, action, entity, entityId, meta) {
   AuditLog.create({
     actor: req.user?.id,
