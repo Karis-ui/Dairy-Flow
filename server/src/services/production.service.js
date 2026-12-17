@@ -7,6 +7,7 @@ import { takeMany } from './stock.service.js';
 import { recordEvent } from './trace.service.js';
 import { ApiError } from '../utils/ApiError.js';
 import { round2 } from '../utils/helpers.js';
+import { priceOrder } from './order-pricing.service.js';
 
 export async function startBatch(input, actor) {
   const { facility, inputs, product, process } = input;
@@ -53,11 +54,17 @@ export async function completeBatch(id, { outputs }, actor) {
       data: { batch: batch.code, product: batch.product, quantity: o.quantity, unit: o.unit, expiry: expiryDate.toISOString(), inputLitres: batch.totalInputL },
     });
   }
+
+  const pl = await ProductLot.create({
+    code,batch:batch._id,facility:batch.facility,product:batch.product,
+    quantity:o.quantity,remaining:o.quantity,unit:o.unit,producedAt:now,expiryDate,
+    priceMinor:o.priceMinor
+  });
   const totalOut = outputs.reduce((s, o) => s + o.quantity, 0);
   claimed.outputs = made.map((m) => ({ productLot: m._id, quantity: m.quantity, unit: m.unit }));
   claimed.yieldPct = batch.totalInputL ? round2((totalOut / batch.totalInputL) * 100) : 0;
   await claimed.save();
-  return { batch: claimed, productLots: made };
+  return { batch: claimed, productLots: made,pl:pl };
 }
 
 /* ---------- retailer orders ---------- */
@@ -66,7 +73,9 @@ export async function placeOrder({ processor, items, notes }, actor) {
   if (!actor.facility) throw ApiError.badRequest('Your account is not linked to a retail outlet');
   const p = await Facility.findOne({ _id: processor, type: 'processor', status: 'active' }).lean();
   if (!p) throw ApiError.notFound('Processor not found');
-  return Order.create({ code: await codes.order(), retailer: actor.facility, processor, items, notes, placedBy: actor.id });
+
+  const {totalMinor,lines} = await priceOrder({processor,items});
+  return Order.create({ code: await codes.order(), retailer: actor.facility, processor, items:lines.map(({product,quantity,unit}) => ({product,quantity,unit})), totalMinor, notes, placedBy: actor.id });
 }
 
 export async function transition(id, to, actor) {

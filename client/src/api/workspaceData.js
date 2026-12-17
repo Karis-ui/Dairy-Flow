@@ -159,11 +159,12 @@ export function mapWorkspaceRows(data, section, role) {
   }
   if (section === "orders" || section === "deliveries") {
     return rows.map((row) => ({
+      id: row._id,
       name: text(row.code),
       location: role === "retailer" ? nameOf(row.processor) : role === "processor" ? nameOf(row.retailer) : `${nameOf(row.processor)} · ${nameOf(row.retailer)}`,
       category: dateOf(row.createdAt),
       volume: `${arr(row.items).length} items`,
-      status: titleCase(row.status),
+      status: role === "retailer" ? `${titleCase(row.status)} · ${titleCase(row.payment?.status || "unpaid")}` : titleCase(row.status),
     }));
   }
   if (section === "alerts") {

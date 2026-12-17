@@ -18,6 +18,7 @@ import TracePage from "./TracePage.jsx";
 import QualityTestDialog from "../../components/QualityTestDialog.jsx";
 import TankReadingDialog from "../../components/TankReadingDialog.jsx";
 import SettingsPage from "./SettingsPage.jsx";
+import CreateRetailerOrderDialog from "../../components/CreateRetailerOrderDialog.jsx";
 
 const sectionMetrics = {
   collections: [["Collected today", "12,840", "L", "8.2% vs. yesterday", "green"], ["Deliveries", "86", "", "Across 12 points", "mint"], ["Awaiting chilling", "2,420", "L", "3 loads", "amber"], ["Average quality", "96.8", "%", "Above target", "blue"]],
@@ -47,7 +48,11 @@ export default function WorkspacePage() {
   const [qualityOpen, setQualityOpen] = useState(false);
   const [tankReadingOpen, setTankReadingOpen] = useState(false);
   const [userDialogOpen, setUserDialogOpen] = useState(false);
+  const [retailerOrderOpen, setRetailerOrderOpen] = useState(false);
   const [createdUser, setCreatedUser] = useState(null);
+  const [createdOrder, setCreatedOrder] = useState(null);
+  const [paymentPolling, setPaymentPolling] = useState(false);
+  const [paymentPollError, setPaymentPollError] = useState("");
   const [notice, setNotice] = useState("");
   const navigate = useNavigate();
   useEffect(() => { setCreatedUser(null); }, [section]);
@@ -57,6 +62,31 @@ export default function WorkspacePage() {
   const apiRows = useApiData(apiPath, initialRows, mapRows);
   const [extraRows, setExtraRows] = useState([]);
   const rows = [...extraRows, ...(apiRows.data || initialRows)];
+
+  useEffect(() => {
+    if (!createdOrder?._id || !paymentPolling) return undefined;
+    let active = true;
+    async function refreshPayment() {
+      try {
+        const orders = await apiRequest("/orders?limit=100");
+        if (!active) return;
+        const latest = (Array.isArray(orders) ? orders : []).find((order) => order._id === createdOrder._id);
+        if (latest) {
+          setCreatedOrder(latest);
+          setPaymentPollError("");
+          if (latest.payment?.status === "paid" || latest.payment?.status === "failed") setPaymentPolling(false);
+        }
+      } catch (error) {
+        if (active) setPaymentPollError(error.message || "Could not refresh payment status.");
+      }
+    }
+    const interval = window.setInterval(refreshPayment, 5000);
+    refreshPayment();
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [createdOrder?._id, paymentPolling]);
 
   if (section === "trace") return <TracePage />;
   if (section === "overview") return <WorkspaceOverviewPage roleKey={roleKey} />;
@@ -120,7 +150,10 @@ export default function WorkspacePage() {
   }
 
   function handleAction() {
-    if (section === "users") {
+    if (roleKey === "retailer" && section === "orders") {
+      if (isAuthenticated) setRetailerOrderOpen(true);
+      else setNotice("Sign in as a retailer to place an order");
+    } else if (section === "users") {
       if (isAuthenticated) setUserDialogOpen(true);
       else setNotice("Sign in as an administrator to add users");
     }
@@ -146,6 +179,21 @@ export default function WorkspacePage() {
     } else setActionOpen(true);
   }
 
+  async function handleOrderCreated(order) {
+    if (!order?._id || !order?.code || !Number.isFinite(order?.totalMinor)) {
+      throw new Error("The server did not return the order code, ID, and total needed for payment.");
+    }
+    setCreatedOrder(order);
+    setPaymentPollError("");
+    setPaymentPolling(order.payment?.status !== "paid" && order.payment?.status !== "failed");
+    apiRows.reload();
+  }
+
+  function resumePaymentChecks() {
+    setPaymentPollError("");
+    setPaymentPolling(true);
+  }
+
   return <>
     <div className="section-page"><PageHeading config={config} onAction={handleAction} actionLabel={actionLabel} />
       {createdUser && <div className="admin-credential-notice" role="status">
@@ -159,6 +207,12 @@ export default function WorkspacePage() {
         ["Loaded records", String(apiRows.data.length), "", "Current results", "blue"],
       ] : metrics).map(([title, value, unit, delta, tone], index) => <MetricCard key={title} title={title} value={value} unit={unit} delta={delta} deltaLabel={index === 0 ? "this reporting period" : "live network data"} tone={tone} icon={config.icon} />)}</div>
       <div className="section-context-strip"><div><strong>{role.name}</strong><span>{apiRows.error || (isAuthenticated && apiPath ? apiRows.loading ? "Loading live workspace data…" : apiRows.isFallback ? "No server data returned; showing local sample data." : "Showing data from the DairyFlow server." : isAuthenticated ? "This section is not connected to a server endpoint yet; showing sample data." : "Showing local sample data for preview.")}</span></div><Link to={`/workspace/${roleKey}/overview`}>Back to overview <ArrowRight size={14} /></Link></div>
+      {roleKey === "retailer" && section === "orders" && createdOrder && <section className="retailer-payment-card" aria-live="polite">
+        <div className="retailer-payment-heading"><div><span className="eyebrow">ORDER PAYMENT</span><h2>{createdOrder.code}</h2></div><strong>KSh {new Intl.NumberFormat("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(createdOrder.totalMinor / 100)}</strong></div>
+        <p>Pay via M-Pesa Paybill using <strong>{createdOrder.code}</strong> as the account number (BillRefNumber). Make the payment directly in M-Pesa; there is no in-app pay-now step.</p>
+        {createdOrder.payment?.status === "reconciled" ? <p className="retailer-payment-reconciled" role="status">Payment received — pending verification. An administrator will resolve the verification.</p> : createdOrder.payment?.status === "paid" ? <p className="retailer-payment-paid" role="status">Payment received.</p> : createdOrder.payment?.status === "failed" ? <div className="retailer-payment-retry"><p role="status">Payment failed. You can retry by making another Paybill payment with the same account number.</p><button className="outline-button" onClick={resumePaymentChecks}>I’ve paid again — check status</button></div> : <p className="retailer-payment-pending" role="status">Waiting for M-Pesa payment confirmation…</p>}
+        {paymentPollError && <p className="retailer-payment-error" role="alert">Could not refresh payment status: {paymentPollError}</p>}
+      </section>}
       <WorkspaceTable title={config.title} description={config.description} columns={config.columns} rows={rows} onRowAction={section === "alerts" && isAuthenticated ? handleRowAction : undefined} />
       <footer className="page-footer"><span>© 2026 DairyFlow · Built for better dairy.</span><span><i className="connection-dot" /> All systems operational</span></footer>
     </div>
@@ -166,6 +220,7 @@ export default function WorkspacePage() {
     {qualityOpen && <QualityTestDialog onClose={() => setQualityOpen(false)} onSave={saveQualityTest} />}
     {tankReadingOpen && <TankReadingDialog onClose={() => setTankReadingOpen(false)} onSave={saveTankReading} />}
     {userDialogOpen && <CreateUserDialog onClose={() => setUserDialogOpen(false)} onSave={saveUser} />}
+    {retailerOrderOpen && <CreateRetailerOrderDialog onClose={() => setRetailerOrderOpen(false)} onCreated={handleOrderCreated} />}
     {actionOpen && <WorkspaceActionDialog title={actionLabel} fields={actionFields[`${roleKey}.${section}`]} onClose={() => setActionOpen(false)} onSave={saveAction} />}
     <ActionNotice message={notice} onClose={() => setNotice("")} />
   </>;

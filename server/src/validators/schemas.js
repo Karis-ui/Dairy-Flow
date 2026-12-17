@@ -84,7 +84,7 @@ export const processing = {
     process: z.object({ pasteurisationTempC: z.number().min(60).max(150).optional(), holdSeconds: z.number().min(0).max(7200).optional() }).optional(),
   }),
   complete: z.object({
-    outputs: z.array(z.object({ quantity: z.number().positive().max(1_000_000), unit: z.enum(['L', 'kg', 'packs']), shelfLifeDays: z.number().int().min(1).max(730) })).min(1).max(10),
+    outputs: z.array(z.object({ quantity: z.number().positive().max(1_000_000), unit: z.enum(['L', 'kg', 'packs']), priceMinor:z.number().int().min(0), shelfLifeDays: z.number().int().min(1).max(730) })).min(1).max(10),
   }),
 };
 

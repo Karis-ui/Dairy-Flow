@@ -32,6 +32,7 @@ const productLotSchema = new Schema(
     quantity: { type: Number, required: true, min: 0 },
     remaining: { type: Number, required: true, min: 0 },
     unit: { type: String, enum: ['L', 'kg', 'packs'], required: true },
+    priceMinor:{type:Number,required:true,min:0},
     producedAt: { type: Date, default: Date.now },
     expiryDate: { type: Date, required: true },
     status: { type: String, enum: ['available', 'depleted', 'recalled'], default: 'available' },

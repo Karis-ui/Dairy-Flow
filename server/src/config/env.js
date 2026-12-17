@@ -29,6 +29,10 @@ const schema = z.object({
   MPESA_B2C_TIMEOUT_URL: z.string().url().optional(),
   MPESA_CALLBACK_SECRET: z.string().min(32).optional(),
   MPESA_ALLOWED_IPS: z.string().default(''),
+  MPESA_CALLBACK_SECRET: z.string().min(32).optional(),
+  MPESA_ALLOWED_IPS: z.string().optional(),
+  MPESA_C2B_SHORTCODE: z.string().optional(),
+  MPESA_C2B_PASSKEY: z.string().optional(),
 }).superRefine((config, ctx) => {
   if (config.PAYMENT_PROVIDER !== 'mpesa') return;
   for (const key of [

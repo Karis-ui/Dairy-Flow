@@ -40,6 +40,7 @@ const paymentSchema = new Schema(
     status: {type:String, enum: ['pending', 'processing', 'failed','paid','pending_reconcile'], default: 'pending', index: true }, // for B2C M-Pesa callback
     conversationId: String,
     originatorConversationId: String,
+    retryable:{type:Boolean,default:false},
     callbackReceivedAt: Date,
     reconcileReason: String,
     providerRef: String,
@@ -50,4 +51,7 @@ const paymentSchema = new Schema(
 );
 paymentSchema.index({ cycle: 1, farmer: 1 }, { unique: true });
 paymentSchema.index({ farmer: 1, createdAt: -1 });
+paymentSchema.index({ conversationId: 1 }, { unique: true, sparse: true });
+paymentSchema.index({ status: 1, cycle: 1 });
+
 export const Payment = mongoose.model('Payment', paymentSchema);

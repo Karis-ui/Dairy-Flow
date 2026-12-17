@@ -84,6 +84,30 @@ function parseCallback(body, kind) {
 }
 
 export const parseResult = (body) => parseCallback(body, 'result');
+
+export function parseC2BConfirmation(body){
+  if(!body || typeof body !== 'object' || !body.TransactionID) return null;
+  const t = String(body.TransactionTime || '');
+  let transTime = null;
+  if(t.length === 14){
+    transTime = new Date(
+      `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6, 8)}T${t.slice(8, 10)}:${t.slice(10, 12)}:${t.slice(12, 14)}+03:00`,
+    );
+  }
+
+  const amount = Number(body.TransactionAmount);
+  return{
+    kind: 'c2b_confirmation',
+    transId: String(body.TransactionID),
+    amountMinor: Number.isFinite(amount) ? Math.round(amount * 100) : null,
+    billRefNumber: String(body.BillRefNumber || '').trim().toUpperCase() || null,
+    msisdn: body.MSISDN ? String(body.MSISDN) : null,
+    transTime,
+    businessShortCode: body.BusinessShortCode ? String(body.BusinessShortCode) : null,
+    payerName: [body.FirstName, body.MiddleName, body.LastName].filter(Boolean).join(' ') || null,
+  };
+}
+
 export const parseTimeout = (body) => parseCallback(body, 'timeout');
 
 const mpesa = {
