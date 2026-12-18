@@ -16,6 +16,7 @@ import { createTransfer, receiveTransfer } from '../services/transfer.service.js
 import { startBatch, completeBatch, placeOrder, transition } from '../services/production.service.js';
 import * as pay from '../services/payment.service.js';
 import { audit } from '../services/audit.service.js';
+import { initiateStkPayment, reconcileStkPayment } from '../services/stk-payment.service.js';
 
 const router = Router();
 
@@ -102,7 +103,14 @@ for (const [action, [to, perm]] of Object.entries(ORDER_ACTIONS)) {
     ok(res, o);
   }));
 }
-
+router.post('/orders/:id/pay-stk', can('orders:create'), validate({ params: idParam }), asyncHandler(async (req, res) => {
+  const result = await initiateStkPayment(req.params.id, req.user);
+  ok(res, result, undefined, 201);
+}));
+router.post('/orders/:id/reconcile-stk', can('orders:create'), validate({ params: idParam }), asyncHandler(async (req, res) => {
+  const result = await reconcileStkPayment(req.params.id);
+  ok(res, result);
+}));
 
 router.get('/payments/cycles', can('payments:read'), validate({ query: listQuery }), asyncHandler(async (req, res) => {
   const filter = req.query.status ? { status: String(req.query.status) } : {};

@@ -7,7 +7,9 @@ import { asyncHandler } from '../utils/helpers.js';
 import { ApiError } from '../utils/ApiError.js';
 import { parseResult, parseTimeout } from '../services/payments/provider.js';
 import { applyProviderResult } from '../services/payment.service.js';
-import { applyC2BConfirmation,validateC2B } from '../services/order-payment.service.js';
+import { applyC2BConfirmation, validateC2B } from '../services/order-payment.service.js';
+import { parseStkCallback } from '../services/payments/provider.js';
+import { applyStkCallback, reconcileStkPayment } from '../services/stk-payment.service.js';
 
 const router = Router();
 const sha = (s) => createHash('sha256').update(String(s)).digest();
@@ -44,17 +46,17 @@ for (const kind of ['result', 'timeout']) {
   }));
 }
 
-router.post('/mpesa/:secret/c2b/validation',guard,asyncHandler(async(req,res) =>{
-  try{
+router.post('/mpesa/:secret/c2b/validation', guard, asyncHandler(async (req, res) => {
+  try {
     const check = await validateC2B(req.body?.BillRefNumber);
-    if(!check.ok){
-      logger.warn({body:req.body,reason:check.reason},'C2B validation rejected');
-      return res.status(200).json({ResultCode:1, ResultDesc:check.reason});
+    if (!check.ok) {
+      logger.warn({ body: req.body, reason: check.reason }, 'C2B validation rejected');
+      return res.status(200).json({ ResultCode: 1, ResultDesc: check.reason });
     }
-    return res.status(200).json({ResultCode:1,ResultDesc:'Accepted'});
-  }catch(err){
-    logger.error({err},'C2B validation error.');
-    return res.status(200).json({ResultCode:1,ResultDesc:'Validation error'});
+    return res.status(200).json({ ResultCode: 1, ResultDesc: 'Accepted' });
+  } catch (err) {
+    logger.error({ err }, 'C2B validation error.');
+    return res.status(200).json({ ResultCode: 1, ResultDesc: 'Validation error' });
   }
 }));
 
@@ -82,6 +84,33 @@ router.post('/mpesa/:secret/c2b/confirmation', guard, asyncHandler(async (req, r
     }
   } catch (err) {
     logger.error({ err, body: req.body }, 'C2B confirmation handler failed');
+  }
+}));
+
+router.post('/mpesa/:secret/stk', guard, asyncHandler(async (req, res) => {
+  res.status(200).json({ ResultCode: 0, ResultDesc: 'Accepted' });
+  try {
+    const outcome = parseStkCallback(req.body);
+    if (!outcome) {
+      logger.warn({ body: req.body }, 'STK callback payload could not be parsed');
+      return;
+    }
+    const result = await applyStkCallback(outcome);
+    if (result.handled) {
+      AuditLog.create({
+        actorName: 'M-Pesa STK',
+        action: 'order.stk.callback',
+        entity: 'order',
+        entityId: null,
+        meta: { checkoutRequestId: outcome.checkoutRequestId, resultCode: outcome.resultCode, outcome: result.status },
+        ip: req.ip,
+        requestId: req.id,
+      }).catch((err) => logger.error({ err }, 'audit write failed'));
+    } else {
+      logger.warn({ outcome, result }, 'STK callback not applied');
+    }
+  } catch (err) {
+    logger.error({ err, body: req.body }, 'STK callback handler failed');
   }
 }));
 

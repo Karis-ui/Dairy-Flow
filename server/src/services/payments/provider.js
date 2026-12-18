@@ -84,19 +84,20 @@ function parseCallback(body, kind) {
 }
 
 export const parseResult = (body) => parseCallback(body, 'result');
+export const parseTimeout = (body) => parseCallback(body, 'timeout');
 
-export function parseC2BConfirmation(body){
-  if(!body || typeof body !== 'object' || !body.TransactionID) return null;
+export function parseC2BConfirmation(body) {
+  if (!body || typeof body !== 'object' || !body.TransactionID) return null;
   const t = String(body.TransactionTime || '');
   let transTime = null;
-  if(t.length === 14){
+  if (t.length === 14) {
     transTime = new Date(
       `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6, 8)}T${t.slice(8, 10)}:${t.slice(10, 12)}:${t.slice(12, 14)}+03:00`,
     );
   }
 
   const amount = Number(body.TransactionAmount);
-  return{
+  return {
     kind: 'c2b_confirmation',
     transId: String(body.TransactionID),
     amountMinor: Number.isFinite(amount) ? Math.round(amount * 100) : null,
@@ -108,10 +109,120 @@ export function parseC2BConfirmation(body){
   };
 }
 
-export const parseTimeout = (body) => parseCallback(body, 'timeout');
+function stkPassword(shortCode, passkey, timestamp) {
+  return Buffer.from(`${shortCode}${passkey}${timestamp}`).toString('base64');
+}
+
+export function parseStkCallback(body) {
+  const cb = body?.Body?.stkCallback;
+  if (!cb || !cb.CheckoutRequestID) return null;
+  const meta = {};
+  const items = cb.CallbackMetadata?.Item || [];
+  for (const item of items) {
+    if (item?.Name) meta[item.Name] = item.value;
+  }
+
+  return {
+    kind: 'stk_callback',
+    checkoutRequestId: String(cb.CheckoutRequestID),
+    merchantRequestId: cb.MerchantRequestID ? String(cb.MerchantRequestID) : null,
+    resultCode: Number(cb.ResultCode),
+    resultDesc: String(cb.ResultDesc || ''),
+    receipt: meta.MpesaReceiptNumber ? String(meta.MpesaReceiptNumber) : null,
+    amountMinor: meta.Amount != null ? Math.round(Number(meta.Amount) * 100) : null,
+    phone: meta.PhoneNumber ? String(meta.PhoneNumber) : null, // masked in production [citation:4]
+    transTime: meta.TransactionDate ? String(meta.TransactionDate) : null,
+  };
+}
 
 const mpesa = {
   isAsync: true,
+
+  async stkPush({ phone, amountMinor, accountReference, description, callbackUrl }) {
+    if (amountMinor <= 0) return { ok: false, error: 'Amount must be positive' };
+    if (amountMinor % 100 !== 0) return { ok: false, error: 'STK amounts must be in whole' };
+
+    const token = await getMpesaToken();
+    const normalizedPhone = normalizePhone(phone);
+    const timestamp = new Date().toISOString().replace(/[-:T.Z]/g, '').slice(0, 14);
+    const shortcode = env.MPESA_SHORTCODE;
+    const passkey = env.MPESA_C2B_PASSKEY;
+    if (!passkey) return { oke: false, error: 'MPESA_PASSKEY is not configured' };
+    const body = {
+      BusinessShortCode: shortcode,
+      Password: stkPassword(shortcode, passkey, timestamp),
+      Timestamp: timestamp,
+      TransactionType: 'CustomerPayBillOnline',
+      Amount: amountMinor / 100,
+      PartyA: normalizedPhone,
+      PartyB: shortcode,
+      PhoneNumber: normalizedPhone,
+      CallBackURL: callbackUrl,
+      AccountReference: (accountReference || '').slice(0, 12),
+      TransactionDesc: (description || 'DairyFlow order').slice(0, 13),
+    };
+    const url = `${MPESA_BASE[env.MPESA_ENVIRONMENT]}/mpesa/stkpush/v1/processrequest`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
+    });
+    let data;
+    try { data = await res.json(); } catch {
+      return { oke: false, error: 'Provider returned invalid json format' };
+    }
+    if (!res.ok || data.ResponseCode !== '0') {
+      logger.warn({ status: res.status, code: data.ResponseCode, desc: data.ResponseDescription }, 'STK Push rejected');
+      return { ok: false, error: data.errorMessage || data.ResponseDescription || `STK rejected (${res.status})` };
+    }
+    return {
+      ok: true,
+      accepted: true,
+      checkoutRequestId: data.CheckoutRequestedID,
+      merchnantRequestId: data.MerchantRequestID,
+      customerMessage: data.CustomerMessage,
+    };
+  },
+
+  async stkQuery(checkoutRequestId) {
+    const token = await getMpesaToken();
+    const timestamp = new Date().toISOString().replace(/[-:T.Z]/g, '').slice(0, 14);
+    const shortcode = env.MPESA_SHORTCODE;
+    const passkey = env.MPESA_PASSKEY;
+
+    const body = {
+      BusinessShortCode: shortcode,
+      Password: stkPassword(shortcode, passkey, timestamp),
+      Timestamp: timestamp,
+      CheckoutRequestID: checkoutRequestId,
+    };
+
+    const url = `${MPESA_BASE[env.MPESA_ENVIRONMENT]}/mpesa/stkpushquery/v1/query`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
+    });
+
+    let data;
+    try { data = await res.json(); } catch {
+      return { ok: false, error: 'Provider returned invalid JSON' };
+    }
+
+    if (!res.ok) {
+      return { ok: false, error: data.errorMessage || `Query failed (${res.status})` };
+    }
+
+    return {
+      ok: true,
+      resultCode: Number(data.ResultCode),
+      resultDesc: data.ResultDesc,
+      checkoutRequestId,
+    };
+  },
+
   async send({ account, amountMinor, reference, remarks }) {
     if (amountMinor <= 0) return { ok: false, error: 'Nothing to pay' };
     if (amountMinor % 100 !== 0) {
@@ -162,6 +273,22 @@ const mpesa = {
   },
 };
 
-const providers = { mock, mpesa };
+const mockStk = {
+  isAsync: true,
+  async stkPush({ phone, amountMinor, accountReference }) {
+    return {
+      ok: true,
+      accepted: true,
+      checkoutRequestId: `MOCK-STK-${randomBytes(4).toString('hex').toUpperCase()}`,
+      merchantRequestId: `MOCK-MR-${randomBytes(4).toString('hex').toUpperCase()}`,
+      customerMessage: 'Success. Request accepted for processing',
+    };
+  },
+  async stkQuery(checkoutRequestId) {
+    return { ok: true, resultCode: 0, resultDesc: 'Mock success', checkoutRequestId };
+  },
+};
+
+const providers = { mock, mpesa, mockStk };
 export const paymentProvider = providers[env.PAYMENT_PROVIDER];
 export { normalizePhone };

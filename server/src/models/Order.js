@@ -32,6 +32,13 @@ const schema = new Schema(
       msisdn: String,                            
       paidAt: Date,
       reconcileNote: String,
+
+      checkoutRequestId:{type: String,index:true, sparse:true},
+      merchantRequestId: String,
+      stkInitiatedAt: Date,
+      stkResultCode: Number,
+      stkResultDesc: String,
+      stkPhone: String,
     },
   },
   { timestamps: true },
@@ -41,7 +48,7 @@ schema.index({ retailer: 1, createdAt: -1 });
 schema.index({ processor: 1, createdAt: -1 });
 
 schema.index({ 'payment.transId': 1 }, { unique: true, sparse: true });
-
 schema.index({ 'payment.status': 1, createdAt: -1 });
+schema.index({ 'payment.checkoutRequestId': 1 }, {unique: true,sparse:true});
 
 export const Order = mongoose.model('Order', schema);
