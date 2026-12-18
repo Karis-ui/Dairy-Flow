@@ -8,6 +8,18 @@ const mock = {
     if (amountMinor <= 0) return { ok: false, error: 'Nothing to pay' };
     return { ok: true, ref: `MOCK-${randomBytes(5).toString('hex').toUpperCase()}` };
   },
+  async stkPush() {
+    return {
+      ok: true,
+      accepted: true,
+      checkoutRequestId: `MOCK-STK-${randomBytes(4).toString('hex').toUpperCase()}`,
+      merchantRequestId: `MOCK-MR-${randomBytes(4).toString('hex').toUpperCase()}`,
+      customerMessage: 'Success. Request accepted for processing',
+    };
+  },
+  async stkQuery(checkoutRequestId) {
+    return { ok: true, resultCode: 0, resultDesc: 'Mock success', checkoutRequestId };
+  },
 };
 
 const MPESA_BASE = {
@@ -119,7 +131,7 @@ export function parseStkCallback(body) {
   const meta = {};
   const items = cb.CallbackMetadata?.Item || [];
   for (const item of items) {
-    if (item?.Name) meta[item.Name] = item.value;
+    if (item?.Name) meta[item.Name] = item.Value;
   }
 
   return {
@@ -145,9 +157,9 @@ const mpesa = {
     const token = await getMpesaToken();
     const normalizedPhone = normalizePhone(phone);
     const timestamp = new Date().toISOString().replace(/[-:T.Z]/g, '').slice(0, 14);
-    const shortcode = env.MPESA_SHORTCODE;
+    const shortcode = env.MPESA_C2B_SHORTCODE || env.MPESA_SHORTCODE;
     const passkey = env.MPESA_C2B_PASSKEY;
-    if (!passkey) return { oke: false, error: 'MPESA_PASSKEY is not configured' };
+    if (!passkey) return { ok: false, error: 'MPESA_C2B_PASSKEY is not configured' };
     const body = {
       BusinessShortCode: shortcode,
       Password: stkPassword(shortcode, passkey, timestamp),
@@ -170,7 +182,7 @@ const mpesa = {
     });
     let data;
     try { data = await res.json(); } catch {
-      return { oke: false, error: 'Provider returned invalid json format' };
+      return { ok: false, error: 'Provider returned invalid json format' };
     }
     if (!res.ok || data.ResponseCode !== '0') {
       logger.warn({ status: res.status, code: data.ResponseCode, desc: data.ResponseDescription }, 'STK Push rejected');
@@ -179,8 +191,8 @@ const mpesa = {
     return {
       ok: true,
       accepted: true,
-      checkoutRequestId: data.CheckoutRequestedID,
-      merchnantRequestId: data.MerchantRequestID,
+      checkoutRequestId: data.CheckoutRequestID,
+      merchantRequestId: data.MerchantRequestID,
       customerMessage: data.CustomerMessage,
     };
   },
@@ -188,8 +200,8 @@ const mpesa = {
   async stkQuery(checkoutRequestId) {
     const token = await getMpesaToken();
     const timestamp = new Date().toISOString().replace(/[-:T.Z]/g, '').slice(0, 14);
-    const shortcode = env.MPESA_SHORTCODE;
-    const passkey = env.MPESA_PASSKEY;
+    const shortcode = env.MPESA_C2B_SHORTCODE || env.MPESA_SHORTCODE;
+    const passkey = env.MPESA_C2B_PASSKEY;
 
     const body = {
       BusinessShortCode: shortcode,

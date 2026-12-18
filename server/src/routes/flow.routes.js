@@ -104,7 +104,7 @@ for (const [action, [to, perm]] of Object.entries(ORDER_ACTIONS)) {
   }));
 }
 router.post('/orders/:id/pay-stk', can('orders:create'), validate({ params: idParam }), asyncHandler(async (req, res) => {
-  const result = await initiateStkPayment(req.params.id, req.user);
+  const result = await initiateStkPayment(req.user, req.params.id);
   ok(res, result, undefined, 201);
 }));
 router.post('/orders/:id/reconcile-stk', can('orders:create'), validate({ params: idParam }), asyncHandler(async (req, res) => {

@@ -1,5 +1,5 @@
 import { Order } from '../models/Order.js';
-import { paymentProvider, parseStkCallback } from './payments/provider.js';
+import { paymentProvider } from './payments/provider.js';
 import { logger } from '../config/logger.js';
 import { ApiError } from '../utils/ApiError.js';
 import { audit } from './audit.service.js';
@@ -27,9 +27,9 @@ export async function initiateStkPayment(actor, orderId) {
   if (!res.ok) {
     await Order.updateOne({ _id: order._id }, {
       'payment.status': 'failed',
-      'payment.reconcileNote': res.errror,
+      'payment.reconcileNote': res.error,
     });
-    throw new ApiError(502, 'STK_FAILED', res.errror);
+    throw new ApiError(502, 'STK_FAILED', res.error);
   }
 
   await Order.updateOne({ _id: order._id }, {
@@ -94,8 +94,25 @@ export async function applyStkCallback(outcome) {
     return { handled: true, status: 'reconciled', amountMismatch: true };
   }
 
+  if (!outcome.receipt) {
+    await Order.updateOne({ _id: order._id }, {
+      'payment.status': 'reconciled',
+      'payment.amountMinor': outcome.amountMinor,
+      'payment.stkResultCode': outcome.resultCode,
+      'payment.stkResultDesc': outcome.resultDesc,
+      'payment.stkPhone': outcome.phone,
+      'payment.paidAt': new Date(),
+      'payment.reconcileNote': 'STK success callback did not include a M-Pesa receipt',
+    });
+    return { handled: true, status: 'reconciled', missingReceipt: true };
+  }
+
   const claimed = await Order.findOneAndUpdate(
-    { _id: order._id, 'payment.status': { $ne: 'paid' } },
+    {
+      _id: order._id,
+      'payment.status': { $ne: 'paid' },
+      'payment.checkoutRequestId': outcome.checkoutRequestId,
+    },
     {
       'payment.status': 'paid',
       'payment.transId': outcome.receipt,
@@ -115,9 +132,10 @@ export async function applyStkCallback(outcome) {
       'order.stk.paid', 'order', order._id,
       { code: order.code, receipt: outcome.receipt, amountMinor: outcome.amountMinor },
     ).catch(() => { });
+    return { handled: true, status: 'paid', idempotent: false };
   }
 
-  return { handled: true, status: 'paid' };
+  return { handled: true, status: 'paid', idempotent: true };
 }
 
 export async function reconcileStkPayment(orderId) {

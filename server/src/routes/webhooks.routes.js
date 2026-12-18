@@ -5,7 +5,7 @@ import { logger } from '../config/logger.js';
 import { AuditLog } from '../models/Trace.js';
 import { asyncHandler } from '../utils/helpers.js';
 import { ApiError } from '../utils/ApiError.js';
-import { parseResult, parseTimeout } from '../services/payments/provider.js';
+import { parseC2BConfirmation, parseResult, parseTimeout } from '../services/payments/provider.js';
 import { applyProviderResult } from '../services/payment.service.js';
 import { applyC2BConfirmation, validateC2B } from '../services/order-payment.service.js';
 import { parseStkCallback } from '../services/payments/provider.js';

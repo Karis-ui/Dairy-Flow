@@ -1,5 +1,5 @@
-import { ProductLot } from "../models/Processing";
-import { ApiError } from "../utils/ApiError";
+import { ProductLot } from "../models/Processing.js";
+import { ApiError } from "../utils/ApiError.js";
 
 export async function priceOrder(processor,items) {
     if(!Array(items) || !items.length) throw ApiError.badRequest("Add at least one item");
