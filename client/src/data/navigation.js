@@ -5,6 +5,18 @@ import {
 } from "lucide-react";
 
 export const roles = {
+  facilityManager: {
+    name: "Facility management",
+    category: "Facility manager",
+    user: "Facility manager",
+    initials: "FM",
+    title: "Facility manager",
+    navigation: [
+      { section: "Administration", items: [
+        { label: "User management", path: "users", icon: Users }
+      ] }
+    ]
+  },
   admin: {
     name: "DairyTrace",
     category: "Administration",
@@ -102,6 +114,7 @@ export function getRole(roleKey) {
 export function workspaceRoleForUser(role) {
   return ({
     admin: "admin",
+    facility_manager: "facilityManager",
     finance: "finance",
     collection_clerk: "collection",
     chilling_manager: "chilling",

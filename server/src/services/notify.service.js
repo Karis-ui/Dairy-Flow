@@ -17,6 +17,10 @@ export async function sendSms(to, message) {
       if (!res.ok) throw new Error(`SMS provider responded ${res.status}`);
       return true;
     }
+    if (env.isProd) {
+      logger.warn({ to: `${to.slice(0, 4)}***` }, 'SMS delivery unavailable with console provider in production');
+      return false;
+    }
     logger.info({ to: `${to.slice(0, 4)}***`, message }, 'SMS (console provider)');
     return true;
   } catch (err) {

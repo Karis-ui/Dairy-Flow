@@ -4,6 +4,7 @@ import { apiRequest } from "../api/client.js";
 
 const roleOptions = [
   ["admin", "Admin"],
+  ["facility_manager", "Facility manager"],
   ["finance", "Finance"],
   ["collection_clerk", "Collection clerk"],
   ["chilling_manager", "Chilling manager"],
@@ -44,8 +45,9 @@ export default function CreateUserDialog({ onClose, onSave }) {
   }, []);
 
   const requiredFacilityType = facilityTypeForRole[values.role];
+  const requiresFacility = Boolean(requiredFacilityType) || values.role === "facility_manager";
   const availableFacilities = useMemo(
-    () => facilities.filter((facility) => facility.type === requiredFacilityType),
+    () => facilities.filter((facility) => !requiredFacilityType || facility.type === requiredFacilityType),
     [facilities, requiredFacilityType],
   );
 
@@ -61,11 +63,11 @@ export default function CreateUserDialog({ onClose, onSave }) {
       email: values.email.trim().toLowerCase(),
       role: values.role,
       ...(values.phone.trim() ? { phone: values.phone.trim() } : {}),
-      ...(requiredFacilityType ? { facility: values.facility } : {}),
+      ...(requiresFacility ? { facility: values.facility } : {}),
       ...(values.role === "farmer" ? { farmer: values.farmer } : {}),
     };
-    if (requiredFacilityType && !body.facility) {
-      setError(`Choose a ${requiredFacilityType.replace("_", " ")} for this role.`);
+    if (requiresFacility && !body.facility) {
+      setError(`Choose a facility for this role.`);
       return;
     }
     if (values.role === "farmer" && !body.farmer) {
@@ -98,15 +100,15 @@ export default function CreateUserDialog({ onClose, onSave }) {
           <label className="form-field">Email
             <input required type="email" value={values.email} onChange={(event) => update("email", event.target.value)} autoComplete="email" />
           </label>
-          <label className="form-field">Phone (optional)
-            <input type="tel" value={values.phone} onChange={(event) => update("phone", event.target.value)} autoComplete="tel" />
+          <label className="form-field">Phone {values.role === "facility_manager" ? "(required)" : "(optional)"}
+            <input type="tel" required={values.role === "facility_manager"} value={values.phone} onChange={(event) => update("phone", event.target.value)} autoComplete="tel" />
           </label>
           <label className="form-field">Role
             <select value={values.role} onChange={(event) => update("role", event.target.value)}>
               {roleOptions.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
             </select>
           </label>
-          {requiredFacilityType && (
+          {requiresFacility && (
             <label className="form-field">Facility
               <select required value={values.facility} onChange={(event) => update("facility", event.target.value)} disabled={loadingLinks || !availableFacilities.length}>
                 <option value="">{loadingLinks ? "Loading facilities…" : "Choose a facility"}</option>
@@ -125,7 +127,7 @@ export default function CreateUserDialog({ onClose, onSave }) {
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="modal-actions">
             <button type="button" className="outline-button" onClick={onClose}>Cancel</button>
-            <button type="submit" className="primary-button" disabled={loadingLinks && (requiredFacilityType || values.role === "farmer")}>
+            <button type="submit" className="primary-button" disabled={loadingLinks && (requiresFacility || values.role === "farmer")}>
               <Plus size={16} /> Create user
             </button>
           </div>

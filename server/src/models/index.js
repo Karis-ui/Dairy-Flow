@@ -1,6 +1,8 @@
 // Importing this file registers every model (used by scripts).
 export * from './Counter.js';
 export * from './User.js';
+export * from './RegistrationRequest.js';
+export * from './Invitation.js';
 export * from './RefreshSession.js';
 export * from './Facility.js';
 export * from './Farmer.js';

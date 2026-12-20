@@ -1,10 +1,23 @@
 import { z } from 'zod';
 import { FACILITY_TYPES, PRODUCT_TYPES, ROLE_LIST, date, email, litres, objectId, password, pct, phone } from './common.js';
+import { SELF_SERVICE_ROLES } from '../config/constants.js';
 
 const stockItem = z.object({ lot: objectId, tank: objectId.nullish(), volumeL: litres });
 
 export const auth = {
   login: z.object({ email, password: z.string().min(1).max(128) }),
+  register: z.object({
+    name: z.string().trim().min(2).max(120),
+    email,
+    phone,
+    password,
+    role: z.enum(SELF_SERVICE_ROLES),
+    facility: objectId.optional(),
+  }),
+  verifyRegistration: z.object({ registrationId: objectId, code: z.string().regex(/^\d{6}$/) }),
+  resendRegistrationCode: z.object({ registrationId: objectId }),
+  invitationToken: z.object({ token: z.string().min(40).max(128) }),
+  acceptInvitation: z.object({ token: z.string().min(40).max(128), password }),
   changePassword: z.object({ currentPassword: z.string().min(1).max(128), newPassword: password }),
   preferences: z.object({ locale: z.enum(['en', 'sw']) }),
 };
@@ -13,6 +26,15 @@ export const users = {
   create: z.object({
     name: z.string().trim().min(2).max(120), email, phone: phone.optional(), role: z.enum(ROLE_LIST),
     facility: objectId.optional(), farmer: objectId.optional(),
+  }),
+  invitations: z.object({
+    role: z.enum(SELF_SERVICE_ROLES),
+    facility: objectId.optional(),
+    users: z.array(z.object({
+      name: z.string().trim().min(2).max(120),
+      email,
+      phone,
+    })).min(1).max(100),
   }),
   update: z.object({
     name: z.string().trim().min(2).max(120).optional(), phone: phone.optional(), role: z.enum(ROLE_LIST).optional(),

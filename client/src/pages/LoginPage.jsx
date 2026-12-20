@@ -1,15 +1,16 @@
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Leaf, Milk, ShieldCheck } from "lucide-react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import Brand from "../components/Brand.jsx";
 import { roles, workspaceRoleForUser } from "../data/navigation.js";
 import { useAuth } from "../context/AuthContext.jsx";
 
 export default function LoginPage() {
   const [searchParams] = useSearchParams();
+  const location = useLocation();
   const [role, setRole] = useState(searchParams.get("role") || "admin");
   const [showPassword, setShowPassword] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(location.state?.notice || "");
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
   const auth = useAuth();
@@ -37,12 +38,12 @@ export default function LoginPage() {
           <button type="submit" className="primary-button login-submit" disabled={submitting}>{submitting ? "Signing in…" : "Continue to workspace"} <ArrowRight size={16} /></button>
         </form>
         <div className="login-preview-action">
-          <label className="form-field">Preview workspace<select value={role} onChange={(event) => setRole(event.target.value)}>{Object.entries(roles).filter(([key]) => !["finance", "inspector"].includes(key)).map(([key, item]) => <option value={key} key={key}>{item.name} — {item.category}</option>)}</select></label>
+          <label className="form-field">Preview workspace<select value={role} onChange={(event) => setRole(event.target.value)}>{Object.entries(roles).filter(([key]) => !["finance", "inspector", "facilityManager"].includes(key)).map(([key, item]) => <option value={key} key={key}>{item.name} — {item.category}</option>)}</select></label>
           <button type="button" className="outline-button" onClick={() => { auth.startPreview(role); navigate(`/workspace/${role}/trace`, { replace: true }); }}>Open sample preview</button>
         </div>
         <div className="login-secure"><ShieldCheck size={15} /> Your workspace is private and secure.</div>
         <div className="login-shop-link">Just looking for good dairy? <Link to="/shop">Visit the shop <ArrowRight size={14} /></Link></div>
-      </div><div className="login-help">Need access? <a href="mailto:hello@dairyflow.co.ke">Talk to your cooperative administrator</a></div></section>
+      </div>      <div className="login-help">Need access? <Link to="/register">Request access</Link> or ask your facility manager for an invitation.</div></section>
     </main>
   );
 }

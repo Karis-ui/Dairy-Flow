@@ -1,7 +1,21 @@
 const API_BASE = (import.meta.env.VITE_API_URL || "/api/v1").replace(/\/$/, "");
 let accessToken = null;
 let refreshPromise = null;
-const publicAuthPaths = new Set(["/auth/login", "/auth/refresh", "/auth/logout"]);
+const publicAuthPaths = new Set([
+  "/auth/login",
+  "/auth/refresh",
+  "/auth/logout",
+  "/auth/registration-options",
+  "/auth/register",
+  "/auth/register/verify",
+  "/auth/register/resend",
+  "/auth/invitations",
+  "/auth/invitations/accept",
+]);
+const isPublicAuthPath = (path) => {
+  const pathname = path.split("?")[0];
+  return publicAuthPaths.has(pathname) || pathname.startsWith("/auth/invitations/");
+};
 
 export class ApiError extends Error {
   constructor(message, status, code) {
@@ -20,7 +34,7 @@ async function send(path, options = {}, retry = true) {
   const headers = new Headers(options.headers || {});
   headers.set("X-Requested-With", "dairytrace");
   if (options.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
-  if (accessToken && !publicAuthPaths.has(path.split("?")[0])) headers.set("Authorization", `Bearer ${accessToken}`);
+  if (accessToken && !isPublicAuthPath(path)) headers.set("Authorization", `Bearer ${accessToken}`);
 
   const response = await fetch(`${API_BASE}${path}`, {
     ...options,
@@ -28,7 +42,7 @@ async function send(path, options = {}, retry = true) {
     credentials: "include",
   });
 
-  if (response.status === 401 && retry && accessToken && !publicAuthPaths.has(path.split("?")[0])) {
+  if (response.status === 401 && retry && accessToken && !isPublicAuthPath(path)) {
     const refreshed = await refreshAccessToken();
     if (refreshed) return send(path, options, false);
   }
@@ -43,7 +57,7 @@ async function send(path, options = {}, retry = true) {
   }
 
   if (!response.ok) {
-    if (response.status === 401 && !publicAuthPaths.has(path.split("?")[0])) {
+    if (response.status === 401 && !isPublicAuthPath(path)) {
       accessToken = null;
       window.dispatchEvent(new Event("dairyflow:session-expired"));
     }

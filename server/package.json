@@ -8,6 +8,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon --watch src src/server.js",
+    "admin:bootstrap": "node src/scripts/bootstrapAdmin.js",
     "seed": "node src/scripts/seed.js",
     "db:indexes": "node src/scripts/syncIndexes.js",
     "lint": "eslint src tests",

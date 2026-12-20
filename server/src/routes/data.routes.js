@@ -75,6 +75,13 @@ router.get('/farmers', can('farmers:read'), validate({ query: listQuery }), asyn
 router.post('/farmers', can('farmers:create'), validate({ body: s.farmers.create }), asyncHandler(async (req, res) => {
   const body = { ...req.body };
   if (req.user.role === 'collection_clerk') body.collectionPoint = req.user.facility;
+  if (!body.collectionPoint || !(await Facility.exists({
+    _id: body.collectionPoint,
+    type: 'collection_point',
+    status: 'active',
+  }))) {
+    throw ApiError.badRequest('An active collection point is required to register a farmer');
+  }
   const f = await Farmer.create({ ...body, memberNo: await codes.farmer() });
   audit(req, 'farmer.create', 'farmer', f._id);
   ok(res, f, undefined, 201);

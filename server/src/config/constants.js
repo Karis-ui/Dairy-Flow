@@ -7,8 +7,16 @@ export const ROLES = Object.freeze({
   PROCESSOR: 'processor',
   RETAILER: 'retailer',
   FARMER: 'farmer',
+  FACILITY_MANAGER: 'facility_manager',
 });
 export const ROLE_LIST = Object.values(ROLES);
+export const SELF_SERVICE_ROLES = Object.freeze([
+  ROLES.CLERK,
+  ROLES.CHILLING,
+  ROLES.PROCESSOR,
+  ROLES.RETAILER,
+  ROLES.FARMER,
+]);
 
 export const FACILITY_TYPES = ['collection_point', 'chilling_center', 'processor', 'retailer'];
 
@@ -26,6 +34,7 @@ export const ROLE_FACILITY_TYPE = {
  */
 export const PERMISSIONS = {
   [ROLES.ADMIN]: ['*'],
+  [ROLES.FACILITY_MANAGER]: ['users:manage'],
   [ROLES.FINANCE]: [
     'dashboard:read', 'farmers:read', 'collections:read', 'quality:read', 'trace:read',
     'payments:read', 'payments:create', 'payments:submit', 'payments:approve', 'payments:pay',

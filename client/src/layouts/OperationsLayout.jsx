@@ -43,7 +43,7 @@ function Sidebar({ roleKey, role, user, locale, isPreview, open, onClose }) {
             {isPreview ? <>
               <ChevronDown size={16} className="muted-icon" />
               <select className="profile-switch-select" aria-label="Switch workspace" value={roleKey} onChange={(event) => navigate(`/workspace/${event.target.value}/trace`)}>
-                {Object.entries(roles).filter(([key]) => !["finance", "inspector"].includes(key)).map(([key, item]) => <option value={key} key={key}>{item.name}</option>)}
+                {Object.entries(roles).filter(([key]) => !["finance", "inspector", "facilityManager"].includes(key)).map(([key, item]) => <option value={key} key={key}>{item.name}</option>)}
               </select>
             </> : null}
           </div>

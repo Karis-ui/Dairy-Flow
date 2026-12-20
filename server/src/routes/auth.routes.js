@@ -9,7 +9,15 @@ import { auth as s } from '../validators/schemas.js';
 import * as svc from '../services/auth.service.js';
 import { permissionsFor } from '../services/rbac.service.js';
 import { User } from '../models/User.js';
+import { Facility } from '../models/Facility.js';
 import { audit } from '../services/audit.service.js';
+import {
+  acceptInvitation,
+  beginRegistration,
+  getInvitation,
+  resendRegistrationCode,
+  verifyRegistration,
+} from '../services/onboarding.service.js';
 
 const router = Router();
 const COOKIE = 'dt_rt';
@@ -37,6 +45,31 @@ const session = async (res, result) => {
   res.cookie(COOKIE, result.refreshToken, cookieOpts(result.refreshExpiresAt));
   return { accessToken: result.accessToken, user: await publicUser(result.user) };
 };
+
+router.get('/registration-options', asyncHandler(async (_req, res) => {
+  const facilities = await Facility.find({ status: 'active' }).select('name code type').sort({ type: 1, name: 1 }).lean();
+  ok(res, facilities);
+}));
+
+router.post('/register', authLimiter, validate({ body: s.register }), asyncHandler(async (req, res) => {
+  ok(res, await beginRegistration(req.body), undefined, 202);
+}));
+
+router.post('/register/verify', authLimiter, validate({ body: s.verifyRegistration }), asyncHandler(async (req, res) => {
+  ok(res, await verifyRegistration(req.body.registrationId, req.body.code), undefined, 202);
+}));
+
+router.post('/register/resend', authLimiter, validate({ body: s.resendRegistrationCode }), asyncHandler(async (req, res) => {
+  ok(res, await resendRegistrationCode(req.body.registrationId), undefined, 202);
+}));
+
+router.get('/invitations', authLimiter, validate({ query: s.invitationToken }), asyncHandler(async (req, res) => {
+  ok(res, await getInvitation(req.query.token));
+}));
+
+router.post('/invitations/accept', authLimiter, validate({ body: s.acceptInvitation }), asyncHandler(async (req, res) => {
+  ok(res, await acceptInvitation(req.body.token, req.body.password), undefined, 201);
+}));
 
 router.post('/login', authLimiter, validate({ body: s.login }), asyncHandler(async (req, res) => {
   const result = await svc.login(req.body.email, req.body.password, ctx(req));

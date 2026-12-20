@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRight, Plus } from "lucide-react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import AddCollectionDialog from "../../components/AddCollectionDialog.jsx";
+import CreateFarmerDialog from "../../components/CreateFarmerDialog.jsx";
 import MetricCard from "../../components/MetricCard.jsx";
 import WorkspaceActionDialog from "../../components/WorkspaceActionDialog.jsx";
 import CreateUserDialog from "../../components/CreateUserDialog.jsx";
+import AccessManagementPage from "./AccessManagementPage.jsx";
 import { useCollections } from "../../context/CollectionContext.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { getRole } from "../../data/navigation.js";
@@ -48,6 +50,7 @@ export default function WorkspacePage() {
   const [qualityOpen, setQualityOpen] = useState(false);
   const [tankReadingOpen, setTankReadingOpen] = useState(false);
   const [userDialogOpen, setUserDialogOpen] = useState(false);
+  const [farmerDialogOpen, setFarmerDialogOpen] = useState(false);
   const [retailerOrderOpen, setRetailerOrderOpen] = useState(false);
   const [createdUser, setCreatedUser] = useState(null);
   const [createdOrder, setCreatedOrder] = useState(null);
@@ -88,6 +91,12 @@ export default function WorkspacePage() {
     };
   }, [createdOrder?._id, paymentPolling]);
 
+  if (roleKey === "facilityManager" && section !== "users" && section !== "profile") {
+    return <Navigate to="/workspace/facilityManager/users" replace />;
+  }
+  if (section === "users" && isAuthenticated && ["admin", "facilityManager"].includes(roleKey)) {
+    return <AccessManagementPage />;
+  }
   if (section === "trace") return <TracePage />;
   if (section === "overview") return <WorkspaceOverviewPage roleKey={roleKey} />;
   if (section === "profile") return <SettingsPage />;
@@ -141,6 +150,13 @@ export default function WorkspacePage() {
     apiRows.reload();
   }
 
+  async function saveFarmer(form) {
+    const farmer = await apiRequest("/farmers", { method: "POST", body: form });
+    apiRows.reload();
+    setNotice(`${farmer.name} registered. They can now request account access at /register using ${farmer.phone}.`);
+    window.setTimeout(() => setNotice(""), 6000);
+  }
+
   async function handleRowAction(row) {
     if (section !== "alerts" || !row.id || !isAuthenticated) return;
     await apiRequest(`/alerts/${row.id}/ack`, { method: "POST" });
@@ -156,6 +172,10 @@ export default function WorkspacePage() {
     } else if (section === "users") {
       if (isAuthenticated) setUserDialogOpen(true);
       else setNotice("Sign in as an administrator to add users");
+    }
+    else if (section === "farmers") {
+      if (isAuthenticated && ["admin", "collection"].includes(roleKey)) setFarmerDialogOpen(true);
+      else setNotice("Sign in as a collection point operator or administrator to register farmers");
     }
     else if (section === "collections" || section === "intake") setDialogOpen(true);
     else if (section === "quality" && isAuthenticated && ["admin", "collection", "inspector"].includes(roleKey)) setQualityOpen(true);
@@ -217,6 +237,7 @@ export default function WorkspacePage() {
       <footer className="page-footer"><span>© 2026 DairyFlow · Built for better dairy.</span><span><i className="connection-dot" /> All systems operational</span></footer>
     </div>
     {dialogOpen && <AddCollectionDialog onClose={() => setDialogOpen(false)} onSave={saveCollection} />}
+    {farmerDialogOpen && <CreateFarmerDialog onClose={() => setFarmerDialogOpen(false)} onSave={saveFarmer} />}
     {qualityOpen && <QualityTestDialog onClose={() => setQualityOpen(false)} onSave={saveQualityTest} />}
     {tankReadingOpen && <TankReadingDialog onClose={() => setTankReadingOpen(false)} onSave={saveTankReading} />}
     {userDialogOpen && <CreateUserDialog onClose={() => setUserDialogOpen(false)} onSave={saveUser} />}

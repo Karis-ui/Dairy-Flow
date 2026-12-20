@@ -47,8 +47,6 @@ const schema = new Schema(
 schema.index({ retailer: 1, createdAt: -1 });
 schema.index({ processor: 1, createdAt: -1 });
 
-schema.index({ 'payment.transId': 1 }, { unique: true, sparse: true });
 schema.index({ 'payment.status': 1, createdAt: -1 });
-schema.index({ 'payment.checkoutRequestId': 1 }, {unique: true,sparse:true});
 
 export const Order = mongoose.model('Order', schema);

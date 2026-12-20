@@ -11,6 +11,7 @@ export default function PublicHeader({ shop = false }) {
         <Brand />
         <nav className={`public-nav ${menuOpen ? "public-nav-open" : ""}`} aria-label="Main navigation">
           {shop ? <><Link to="/#how-it-works">How it works</Link><Link to="/#our-network">Our network</Link><Link to="/">About DairyFlow</Link></> : <><a href="#how-it-works">How it works</a><a href="#our-network">Our network</a><Link to="/shop">Shop dairy</Link></>}
+          <Link to="/register">Request access</Link>
           <Link className="public-nav-mobile-link" to="/login">Sign in to your workspace</Link>
         </nav>
         <div className="public-header-actions"><Link className="public-signin" to="/login">Sign in</Link><Link className="public-header-cta" to="/shop">Shop local dairy <ArrowRight size={15} /></Link></div>
