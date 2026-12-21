@@ -16,6 +16,7 @@ export default function RegistrationPage() {
   const [registrationId, setRegistrationId] = useState("");
   const [pending, setPending] = useState(false);
   const [loadingFacilities, setLoadingFacilities] = useState(true);
+  const [facilityLoadError, setFacilityLoadError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const facilityType = roleOptions.find(([role]) => role === values.role)?.[2];
@@ -28,7 +29,7 @@ export default function RegistrationPage() {
     let active = true;
     apiRequest("/auth/registration-options")
       .then((rows) => { if (active) setFacilities(rows || []); })
-      .catch((loadError) => { if (active) setError(`Could not load active facilities: ${loadError.message}`); })
+      .catch((loadError) => { if (active) setFacilityLoadError(`Could not load active facilities: ${loadError.message}`); })
       .finally(() => { if (active) setLoadingFacilities(false); });
     return () => { active = false; };
   }, []);
@@ -107,7 +108,7 @@ export default function RegistrationPage() {
             <span className="section-kicker">VERIFY YOUR PHONE</span>
             <h1>Enter your code.</h1>
             <p>We sent a six-digit code to {values.phone}. It expires in 10 minutes.</p>
-            <form onSubmit={verifyCode}>
+            <form key="verify-registration" onSubmit={verifyCode}>
               <label className="form-field">Verification code
                 <input autoFocus required name="code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" />
               </label>
@@ -122,7 +123,7 @@ export default function RegistrationPage() {
             <span className="section-kicker">CREATE YOUR ACCOUNT</span>
             <h1>Request access.</h1>
             <p>Verify your phone, choose your facility, and its manager will review your request.</p>
-            <form onSubmit={submitRegistration}>
+            <form key="start-registration" onSubmit={submitRegistration}>
               <label className="form-field">Full name
                 <input required minLength={2} maxLength={120} autoComplete="name" value={values.name} onChange={(event) => update("name", event.target.value)} />
               </label>
@@ -139,10 +140,16 @@ export default function RegistrationPage() {
               </label>
               {values.role !== "farmer" && (
                 <label className="form-field">Facility
-                  <select required value={values.facility} onChange={(event) => update("facility", event.target.value)} disabled={loadingFacilities || !availableFacilities.length}>
-                    <option value="">{loadingFacilities ? "Loading facilities…" : "Select your facility"}</option>
+                  <select required value={values.facility} onChange={(event) => update("facility", event.target.value)} disabled={loadingFacilities || !!facilityLoadError || !availableFacilities.length}>
+                    <option value="">
+                      {loadingFacilities ? "Loading facilities…" : facilityLoadError ? "Facilities unavailable" : availableFacilities.length ? "Select your facility" : "No active facilities available"}
+                    </option>
                     {availableFacilities.map((facility) => <option value={facility._id} key={facility._id}>{facility.name} ({facility.code})</option>)}
                   </select>
+                  {facilityLoadError && <p className="form-error" role="alert">{facilityLoadError}</p>}
+                  {!loadingFacilities && !facilityLoadError && !availableFacilities.length && (
+                    <p className="onboarding-hint" role="status">No active facilities are available for this role. Contact an administrator to add or activate one.</p>
+                  )}
                 </label>
               )}
               {values.role === "farmer" && <p className="onboarding-hint">Farmer access requires an existing farmer profile with this phone number.</p>}
@@ -151,7 +158,7 @@ export default function RegistrationPage() {
               </label>
               <p className="onboarding-hint">Use at least 10 characters with uppercase, lowercase, and a number.</p>
               {error && <p className="form-error" role="alert">{error}</p>}
-              <button className="primary-button onboarding-submit" type="submit" disabled={submitting || (values.role !== "farmer" && loadingFacilities)}>
+              <button className="primary-button onboarding-submit" type="submit" disabled={submitting || (values.role !== "farmer" && (loadingFacilities || !!facilityLoadError || !availableFacilities.length))}>
                 {submitting ? "Sending code…" : "Continue"}
               </button>
             </form>

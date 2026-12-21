@@ -10,8 +10,8 @@ export const pct = (max = 15) => z.number().min(0).max(max);
 export const date = z.coerce.date();
 
 /** Kenyan mobile numbers: 07xx, 01xx, +2547xx, 2547xx, stored as +254XXXXXXXXX. */
-export const phone = z.string().trim().regex(/^(\+?254|0)[17]\d{8}$/, 'Enter a valid Kenyan mobile number')
-  .transform((v) => `+254${v.replace(/^(\+?254|0)/, '')}`);
+export const phone = z.string().trim().regex(/^(\+?254[ -]?|0)[17](?:[ -]?\d){8}$/, 'Enter a valid Kenyan mobile number')
+  .transform((v) => `+254${v.replace(/[ -]/g, '').replace(/^(\+?254|0)/, '')}`);
 
 export const email = z.string().trim().toLowerCase().email('Enter a valid email address').max(160);
 

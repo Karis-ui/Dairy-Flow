@@ -18,6 +18,17 @@ describe('registration access boundaries', () => {
     expect(auth.register.safeParse({ ...validRegistration, role: 'facility_manager' }).success).toBe(false);
   });
 
+  it('accepts a retailer registration with the spaced phone format shown in the form', () => {
+    const result = auth.register.safeParse({
+      ...validRegistration,
+      phone: '0712 345 678',
+      role: 'retailer',
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.data.phone).toBe('+254712345678');
+  });
+
   it('allows facility managers to manage users but not global resources', () => {
     expect(hasPermission('facility_manager', 'users:manage')).toBe(true);
     expect(hasPermission('facility_manager', 'users:read')).toBe(false);
